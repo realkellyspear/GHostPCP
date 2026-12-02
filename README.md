@@ -5,7 +5,7 @@
 **GPU Hosted Pure Concentrated Personality**  
 *Break Your AI Out of the Cloud and Onto Your Own Hardware*
 
-**By [Wilde Mind Press](https://ghost.wildemindpress.com)** · [Official Site (`ghost.wildemindpress.com`)](https://ghost.wildemindpress.com) · [Latest Windows Release (`GHostPCP-v1.5.0-win64.zip`)](https://github.com/realkellyspear/GHostPCP/releases/latest) · [Contact (`info@wildemindpress.com`)](mailto:info@wildemindpress.com)
+**By [Wilde Mind Press](https://wildemindpress.com)** · [GHoSt Suite (`ghost.wildemindpress.com`)](https://ghost.wildemindpress.com) · [Latest Windows Release (`GHostPCP-v1.5.0-win64.zip`)](https://github.com/realkellyspear/GHostPCP/releases/latest) · [Contact (`info@wildemindpress.com`)](mailto:info@wildemindpress.com)
 
 GHostPCP is a standalone, local-first desktop and mobile-paired AI workbench for Windows—built for anyone who wants private, offline AI that actually remembers your work across sessions. Spin up a dedicated workspace from scratch for a **Coding Partner**, **Author / Writing Assistant**, **Research Aid**, **Daily Private Assistant**, or custom role that builds searchable Markdown memory over time—**or** bring years of exported history from **OpenAI ChatGPT**, **Google Gemini**, **Anthropic Claude**, **xAI Grok**, **Character.AI**, and local documents (`.pdf`, `.txt`, `.md`) to continue an existing AI persona locally.
 
@@ -32,31 +32,67 @@ Most local AI apps forget everything the moment you close the chat window, or tu
 
 ![Why GHostPCP](GHostPCP%20Promo/why_gpcp.png)
 
-1. **Universal Local GGUF Engine, Vision (`mmproj`) & Smart Preflight (`[ CONFIG ]`)**:
+1. **Universal Local GGUF Engine, Vision (`mmproj`) & Smart Preflight (`[ CONFIG ]`)**: Run dense, MoE, sliding-window, hybrid SSM, vision, and split-GGUF models across CUDA, Vulkan, Metal, and CPU fallback with automatic OOM recovery, DRY anti-loop sampling, and live Hugging Face keyword search.
+
+   <details>
+   <summary><strong>Engine architecture, VRAM preflight &amp; Hugging Face specs</strong></summary>
+
    - **Broad Architecture & Hardware Support**: Runs dense models, MoE models, sliding-window attention (`gpt-oss`, Gemma 2/3/4, Mistral), hybrid SSM/attention architectures (`qwen3.5` / `qwen35moe`, Mamba), fused QKV models, and multi-part split GGUFs (`-00001-of-0000N.gguf`) across **NVIDIA CUDA**, **Vulkan** (AMD/Intel), **Apple Metal**, multi-GPU rigs, and **CPU + system RAM** fallback—plus automatic physical CPU core detection (`12` physical vs `24` SMT threads on Zen 5, etc.).
    - **VRAM Preflight & Automatic OOM Recovery**: Reads GGUF tensor metadata across all files before loading, budgets attention KV + hybrid SSM recurrent state, steps KV cache **`F16 → Q8_0 → Q4_0`** (and keeps KV in RAM via `offload_kqv=False` on ultra-tight GPUs) before dropping GPU layers, credits currently resident VRAM when previewing model swaps (**CHECK FIT**), and automatically steps down GPU layers / flash-attn / RAM fallback on OOM instead of crashing load.
-   - **Per-Persona Brains, Auto-Mount, Vision, DRY Anti-Loop & Reasoning Normalization**: Assign a preferred GGUF model per persona (`preferred_model`), auto-mount on startup or persona switch, attach or paste (`Ctrl+V`) images via `llama.cpp` MTMD (`mmproj`), tame phrase loops in long chats or fine-tunes with a native **DRY (Don't Repeat Yourself)** sequence-aware penalty slider (`[ CONFIG ]`), normalize `<think>`, `<thought>`, `[THINK]`, and OpenAI Harmony (`<|channel|>analysis` / `final`) reasoning blocks cleanly across chat, TTS, and logs, inspect live `prefill`, `tok/s`, `ctx %`, and `VRAM` telemetry, or download single and split GGUFs directly from Hugging Face with HTTP `Range` `.part` resume and magic-header validation.
+   - **Per-Persona Brains, Auto-Mount, Vision, DRY Anti-Loop & Reasoning Normalization**: Assign a preferred GGUF model per persona (`preferred_model`), auto-mount on startup or persona switch, attach or paste (`Ctrl+V`) images via `llama.cpp` MTMD (`mmproj`), tame phrase loops in long chats or fine-tunes with a native **DRY (Don't Repeat Yourself)** sequence-aware penalty slider (`[ CONFIG ]`), toggle Memory Retrieval (RAG) and System Prompts independently for raw fine-tune testing, normalize `<think>`, `<thought>`, `[THINK]`, and OpenAI Harmony (`<|channel|>analysis` / `final`) reasoning blocks cleanly across chat, TTS, and logs, inspect live `prefill`, `tok/s`, `ctx %`, and `VRAM` telemetry, or search and download single and split GGUFs directly from Hugging Face with HTTP `Range` `.part` resume and magic-header validation.
 
-2. **Persistent Second-Brain Memory, Temporal Grounding & Zero-Loss Overflow (`[ MEMORIES ]`)**:
+   </details>
+
+2. **Persistent Second-Brain Memory, Temporal Grounding & Zero-Loss Overflow (`[ MEMORIES ]`)**: Local hybrid BGE + BM25 recall with exact relative timestamps, automatic context-overflow saving, Core Facts, Continuity Notes, bookmarked Threads, and portable `.zip` backups.
+
+   <details>
+   <summary><strong>Temporal grounding, overflow protection &amp; memory tools</strong></summary>
+
    - **Temporal Awareness**: Injects the local date (`TEMPORAL ANCHOR`) and exact relative ages (`Yesterday · 2026-11-24`, `1 year, 5 months ago · 2025-06-05`) on retrieved memory chunks, applying gentle recency tie-breaking while still letting directly relevant older memories win cleanly.
    - **Zero-Loss Context Overflow Protection**: When long sessions approach your context limit (warning badge at `>= 85%`), older overflowing turns automatically save into the active persona's `ghost_pcp_*.md` archive (deduplicated against later **SAVE & CLEAR** calls).
-   - **Structured Second-Brain Tools**: Store **Core Facts & People** with relationship aliases (e.g., linking *"Jaedon"* to *"my brother"*) and in-place editing, capture evolving **Continuity Notes** automatically on **SAVE & CLEAR**, bookmark and reload named **Threads**, edit individual `ghost_pcp_*.md` volumes with automatic backups, and export or restore any persona as a single **`.zip` backup bundle**.
+   - **Structured Second-Brain Tools**: Store **Core Facts & People** with relationship aliases (e.g., linking *"Alex"* to *"my brother"*) and in-place editing, capture evolving **Continuity Notes** automatically on **SAVE & CLEAR**, bookmark and reload named **Threads**, edit individual `ghost_pcp_*.md` volumes with automatic backups, and export or restore any persona as a single **`.zip` backup bundle**.
 
-3. **Global & Per-Persona Profiles With Prompt Guardrails (`[ PROFILE ]`)**:
+   </details>
+
+3. **Global & Per-Persona Profiles With Prompt Guardrails (`[ PROFILE ]`)**: Set your default name and preferences once across every persona while keeping prompt injections lean for local 8B to 14B models.
+
+   <details>
+   <summary><strong>Global profile controls &amp; 500-character prompt budget</strong></summary>
+
    - Set your default user name once and 1-click **Apply to All AI Personas** (your name, read-aloud voice, or preferred GGUF model), or switch between AI profiles via dropdown to fine-tune individual personas.
-   - Built-in character budgets and live counters (`500` chars) on prompt-injected personality notes keep local 8B–14B models focused, coherent, and free of context-bloat confusion—directing detailed facts to **Core Facts** where retrieval stays sharp.
+   - Built-in character budgets and live counters (`500` chars) on prompt-injected personality notes keep local 8B–14B models focused, coherent, and free of context-bloat confusion, directing detailed facts to **Core Facts** where retrieval stays sharp.
 
-4. **Customizable Workspace, Four Signature Themes & System Info (`[ SETTINGS ]` & `[ INFO ]`)**:
+   </details>
+
+4. **Customizable Workspace, Four Signature Themes & System Info (`[ SETTINGS ]` & `[ INFO ]`)**: Collapsible sidebar, four live color themes, dual SVG icon styles, and 1-click system diagnostics and path copy tools.
+
+   <details>
+   <summary><strong>Themes, icon styles &amp; diagnostics details</strong></summary>
+
    - **Collapsible Sidebar & 4 Built-In Themes**: Switch live between **Wilde Neon** (default purple & magenta dark), **Phosphor & Copper** (retro phosphor lab dark), **Velvet Nocturne** (smoked plum & champagne gold dark), and **Studio Paper** (clean daylight light mode), paired with **Signature Glossy** or **Minimal Monochrome** SVG icon sets.
    - **System Diagnostics & Local Folder Paths (`[ INFO ]`)**: Inspect runtime version, GPU VRAM headroom, loaded model telemetry, 1-click copy buttons for every local file/folder path, GPL-3.0 licensing, and Wilde Mind Press links.
 
-5. **Two-Way Local Voice (`[ MIC ]`, Piper TTS & External OpenAI TTS API) + Phone Tunnel (`[ PHONE ]`)**:
+   </details>
+
+5. **Two-Way Local Voice (`[ MIC ]`, Piper TTS & External OpenAI TTS API) + Phone Tunnel (`[ PHONE ]`)**: Offline zero-VRAM speech dictation, local Piper or external OpenAI-compatible voice output, and 1-click encrypted Cloudflare HTTPS mobile pairing.
+
+   <details>
+   <summary><strong>Voice engines &amp; encrypted mobile pairing details</strong></summary>
+
    - Dictate hands-free offline with **`[ MIC ]`** powered by bundled **Whisper-Base.en int8 ONNX** (`0 GB` GPU VRAM — works with desktop mics via `sounddevice` and HTTPS phone browsers).
    - Listen to replies using bundled local **Piper ONNX** voices (`Silas`, `Kara`, or any `.onnx` + `.onnx.json` pair in `piper_models/`), or connect an optional external **OpenAI-compatible TTS server** (such as **VoiceStudio** on `http://127.0.0.1:3900`, Kokoro, Qwen3-TTS, or Chatterbox — separate process over HTTP REST).
    - Open **[ PHONE ]** to scan a QR code for live-synced remote mobile chat through a 1-click encrypted Cloudflare HTTPS Quick Tunnel gated by a 192-bit pairing token.
 
-6. **Opt-In Live Web Search & URL Reader (`WEB: OFF / ON`)**:
+   </details>
+
+6. **Opt-In Live Web Search & URL Reader (`WEB: OFF / ON`)**: Strictly OFF by default for air-gapped privacy, with SSRF-protected link reading and DuckDuckGo, Wikipedia, SearXNG, Brave, or Tavily search when flipped ON.
+
+   <details>
+   <summary><strong>Web search providers &amp; SSRF protection</strong></summary>
+
    - Strictly **OFF by default** for 100% air-gapped offline privacy. Flip **`WEB: ON`** in the chat bar to let your AI read pasted `http(s)://` links or search the web via DuckDuckGo/Wikipedia (no API key needed), self-hosted SearXNG, Brave, or Tavily with clickable source chips and SSRF protection against local network addresses.
+
+   </details>
 
 ---
 
@@ -188,9 +224,9 @@ volumes**.
 
 ## About Wilde Mind Press
 
-GHostPCP and **GHost Model Loader** are created and published by **Wilde Mind Press** — building private, hardware-first local AI tools you actually own.
+GHostPCP, **[GHoSt Terminal](https://github.com/realkellyspear/ghost-terminal)**, and **[Get GHoSTeD](https://github.com/realkellyspear/resurrection-portal)** are created and published by **[Wilde Mind Press](https://wildemindpress.com)**, building private, hardware-first local AI tools you actually own.
 
-- Website: [https://ghost.wildemindpress.com](https://ghost.wildemindpress.com)
+- GHoSt Suite: [https://ghost.wildemindpress.com](https://ghost.wildemindpress.com)
 - Contact & Feedback: [info@wildemindpress.com](mailto:info@wildemindpress.com)
 - Issues & Releases: [https://github.com/realkellyspear/GHostPCP](https://github.com/realkellyspear/GHostPCP)
 
@@ -204,3 +240,19 @@ directory, including the application, UI, and build scripts.
 The release also bundles third-party components and models under their own
 licenses; those retain their original terms. See
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.
+
+***
+
+### WILDE MIND PRESS // THE CLOUD IS A CAGE. WE BUILD THE BUNKER.
+
+**Hub & Tools**
+[Wilde Mind Press](https://wildemindpress.com) | [GHoSt Suite](https://ghost.wildemindpress.com) | [GET GHOSTED](https://ghosted.wildemindpress.com)
+
+**Open Source Repositories**
+[GHostPCP](https://github.com/realkellyspear/GHostPCP) | [GHoSt Terminal](https://github.com/realkellyspear/ghost-terminal) | [Resurrection Portal (GET GHOSTED)](https://github.com/realkellyspear/resurrection-portal)
+
+**Dispatches & Socials**
+[Substack](https://substack.com/@wildemindpress) | [Medium](https://medium.com/@realkellyspear) | [X](https://x.com/realkellyspear) | [LinkedIn](https://www.linkedin.com/in/realkellyspear)
+
+**Direct Contact**
+General: [info@wildemindpress.com](mailto:info@wildemindpress.com) | Kelly Spear: [kellyspear@wildemindpress.com](mailto:kellyspear@wildemindpress.com)
