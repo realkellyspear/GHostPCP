@@ -20,6 +20,7 @@ import ctypes
 import gc
 import hashlib
 import importlib.util
+import inspect
 import io
 import ipaddress
 import json
@@ -75,6 +76,7 @@ from persona import (
     strip_builtin_system_prompt,
 )
 
+APP_VERSION = "1.5.0"
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 APP_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else Path(__file__).resolve().parent
 RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR))
@@ -343,13 +345,22 @@ N_THREADS = _detect_physical_cores()
 FLASH_ATTN = True
 N_BATCH = 512
 
+DRY_DEFAULT_BASE = 1.75
+DRY_DEFAULT_ALLOWED_LENGTH = 2
+DRY_DEFAULT_PENALTY_LAST_N = 1024
+DRY_DEFAULT_SEQUENCE_BREAKERS = ["\n", ":", "\"", "*", "{", "}", ","]
+
 DEFAULT_SETTINGS = {
     "model": "Qwen3-14B-Q5_K_M.gguf",
     "mmproj_model": "auto",
     "chat_format": "auto",
     "auto_mount_model": True,
+    "ui_theme": "wilde-neon",
+    "ui_icon_style": "auto",
+    "default_user_name": "",
     "system_prompt": "",
     "pcp_enabled": True,
+    "system_prompt_enabled": True,
     "pcp_top_k": 4,
     "tts_engine": "piper",
     "tts_voice": "silas",
@@ -373,6 +384,7 @@ DEFAULT_SETTINGS = {
     "top_k": 40,
     "repeat_penalty": 1.0,
     "presence_penalty": 0.0,
+    "dry_multiplier": 0.0,
     "seed": None,
     "max_tokens": 512,
     "stop_sequences": "",
@@ -487,6 +499,7 @@ class EngineState:
         self.conversation: List[Dict[str, Any]] = []
         self._history_lock = threading.Lock()
         self.prior_assistant_tokens: List[int] = []
+        self.active_dry_config: Optional[Dict[str, Any]] = None
         self.last_turn_meta: Dict[str, Any] = {}
         self.auto_archived_signatures: Set[str] = set()
 
@@ -511,6 +524,7 @@ class EngineState:
             self.busy = False
             self.streaming = False
             self.abort_event.clear()
+            self.active_dry_config = None
 
     def request_abort(self) -> bool:
         with self._lease:
@@ -1854,6 +1868,7 @@ def _add_or_update_persona_fact(
     category: str = "general",
     pinned: bool = True,
     fact_id: Optional[str] = None,
+    require_existing: bool = False,
 ) -> Dict[str, Any]:
     with _PERSONA_LOCK:
         facts = _load_persona_facts(persona_dir)
@@ -1867,6 +1882,8 @@ def _add_or_update_persona_fact(
 
         target_id = str(fact_id or "").strip()
         if not target_id:
+            if require_existing:
+                raise HTTPException(status_code=400, detail="Fact ID is required for update.")
             base = re.sub(r"[^a-z0-9]+", "-", clean_subj.lower()).strip("-") or "fact"
             existing_ids = {f["id"] for f in facts}
             target_id = base
@@ -1891,6 +1908,8 @@ def _add_or_update_persona_fact(
                 replaced = True
                 break
         if not replaced:
+            if require_existing:
+                raise HTTPException(status_code=404, detail=f"Fact '{target_id}' not found.")
             facts.append(record)
         _save_persona_facts(persona_dir, facts)
         return record
@@ -2375,8 +2394,11 @@ def start_cloudflare_tunnel() -> None:
     TUNNEL_STATE.public_url = None
 
     def _worker():
+        proc = None
+        recent_lines: List[str] = []
         try:
             cf_path = _find_or_download_cloudflared()
+            log.info(f"Launching Cloudflare Quick Tunnel using {cf_path} ...")
             cmd = [
                 str(cf_path),
                 "tunnel",
@@ -2386,24 +2408,38 @@ def start_cloudflare_tunnel() -> None:
             ]
             proc = subprocess.Popen(
                 cmd,
+                stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
+                bufsize=1,
                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
             )
             TUNNEL_STATE.process = proc
             url_pattern = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
             assert proc.stdout is not None
-            for line in proc.stdout:
+            for line in iter(proc.stdout.readline, ""):
+                stripped = line.strip()
+                if stripped:
+                    recent_lines.append(stripped)
+                    if len(recent_lines) > 8:
+                        recent_lines.pop(0)
                 match = url_pattern.search(line)
-                if match:
+                if match and not TUNNEL_STATE.public_url:
                     TUNNEL_STATE.public_url = match.group(0)
                     TUNNEL_STATE.starting = False
                     log.info(f"Cloudflare Quick Tunnel active: {TUNNEL_STATE.public_url}")
-            if proc.poll() is not None and not TUNNEL_STATE.public_url:
-                TUNNEL_STATE.error = "Cloudflare tunnel exited before assigning a URL."
+            try:
+                proc.wait(timeout=3)
+            except Exception:
+                pass
+            if not TUNNEL_STATE.public_url and TUNNEL_STATE.process is proc:
+                exit_code = proc.poll()
+                detail = recent_lines[-1] if recent_lines else "No output from cloudflared."
+                log.error(f"Cloudflare tunnel exited early (code={exit_code}): {detail}")
+                TUNNEL_STATE.error = f"Cloudflare tunnel exited before assigning a URL (code {exit_code}). {detail}".strip()
         except Exception as exc:
             log.error(f"Tunnel error: {exc}")
             TUNNEL_STATE.error = str(exc)
@@ -2671,6 +2707,51 @@ def _gguf_value(reader: GGUFReader, key: str) -> Any:
     return value
 
 
+def _gguf_int_list(value: Any) -> List[int]:
+    """Normalize scalar or per-layer GGUF numeric values into a list of ints."""
+    if value is None:
+        return []
+    if hasattr(value, "tolist"):
+        try:
+            value = value.tolist()
+        except Exception:
+            pass
+    items = value if isinstance(value, (list, tuple)) else [value]
+    out: List[int] = []
+    for item in items:
+        if item is None or isinstance(item, bool):
+            continue
+        if hasattr(item, "item"):
+            try:
+                item = item.item()
+            except Exception:
+                pass
+        try:
+            out.append(int(item))
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def _gguf_bool_list(value: Any) -> List[bool]:
+    """Normalize scalar or per-layer GGUF boolean arrays cleanly."""
+    if value is None:
+        return []
+    if hasattr(value, "tolist"):
+        try:
+            value = value.tolist()
+        except Exception:
+            pass
+    items = value if isinstance(value, (list, tuple)) else [value]
+    return [bool(item) for item in items if item is not None]
+
+
+def _gguf_scalar_int(value: Any, default: int = 0) -> int:
+    """Extract an int cleanly whether GGUF stores a scalar or a per-layer array."""
+    vals = _gguf_int_list(value)
+    return max(vals) if vals else default
+
+
 def _has_nvidia_smi() -> bool:
     if shutil.which("nvidia-smi") is not None:
         return True
@@ -2846,10 +2927,10 @@ def _compute_ssm_state_reserve(reader: GGUFReader, architecture: str, ssm_layer_
     """Estimate conservative VRAM state reserve for Mamba / Gated-DeltaNet / hybrid SSM layers."""
     if ssm_layer_count <= 0:
         return 0
-    inner_size = int(_gguf_value(reader, f"{architecture}.ssm.inner_size") or 4096)
-    state_size = int(_gguf_value(reader, f"{architecture}.ssm.state_size") or 128)
-    conv_kernel = int(_gguf_value(reader, f"{architecture}.ssm.conv_kernel") or 4)
-    group_count = int(_gguf_value(reader, f"{architecture}.ssm.group_count") or 16)
+    inner_size = _gguf_scalar_int(_gguf_value(reader, f"{architecture}.ssm.inner_size"), 4096) or 4096
+    state_size = _gguf_scalar_int(_gguf_value(reader, f"{architecture}.ssm.state_size"), 128) or 128
+    conv_kernel = _gguf_scalar_int(_gguf_value(reader, f"{architecture}.ssm.conv_kernel"), 4) or 4
+    group_count = _gguf_scalar_int(_gguf_value(reader, f"{architecture}.ssm.group_count"), 16) or 16
     recurrent_bytes = inner_size * state_size * 4
     conv_bytes = max(0, conv_kernel - 1) * (inner_size + 2 * group_count * state_size) * 4
     # Include workspace / scratch headroom per recurrent layer without over-blocking GPU offload
@@ -2880,25 +2961,32 @@ def preflight_model(
     try:
         reader = GGUFReader(path)
         architecture = str(_gguf_value(reader, "general.architecture") or "unknown")
-        layer_count = int(_gguf_value(reader, f"{architecture}.block_count") or 0)
-        embedding_length = int(_gguf_value(reader, f"{architecture}.embedding_length") or 0)
-        head_count = int(_gguf_value(reader, f"{architecture}.attention.head_count") or 0)
-        kv_head_count = int(_gguf_value(reader, f"{architecture}.attention.head_count_kv") or 0)
-        key_length = int(
+        layer_count = _gguf_scalar_int(_gguf_value(reader, f"{architecture}.block_count"), 0)
+        embedding_length = _gguf_scalar_int(_gguf_value(reader, f"{architecture}.embedding_length"), 0)
+        head_counts = _gguf_int_list(_gguf_value(reader, f"{architecture}.attention.head_count"))
+        head_count = max(head_counts) if head_counts else 0
+        kv_head_counts = _gguf_int_list(_gguf_value(reader, f"{architecture}.attention.head_count_kv"))
+        kv_head_count = max(kv_head_counts) if kv_head_counts else 0
+        key_lengths = _gguf_int_list(
             _gguf_value(reader, f"{architecture}.attention.key_length")
             or _gguf_value(reader, f"{architecture}.rope.dimension_count")
-            or 0
         )
-        value_length = int(_gguf_value(reader, f"{architecture}.attention.value_length") or key_length)
-        sliding_window_value = _gguf_value(reader, f"{architecture}.attention.sliding_window")
-        sliding_window = int(sliding_window_value) if sliding_window_value is not None else None
-        if sliding_window is not None and sliding_window <= 0:
-            sliding_window = None
-        file_type = _gguf_value(reader, "general.file_type")
-        metadata_parameter_count = _gguf_value(reader, "general.parameter_count")
+        key_length = max(key_lengths) if key_lengths else 0
+        value_lengths = _gguf_int_list(_gguf_value(reader, f"{architecture}.attention.value_length"))
+        value_length = max(value_lengths) if value_lengths else key_length
+        key_length_swa = _gguf_scalar_int(_gguf_value(reader, f"{architecture}.attention.key_length_swa"), 0)
+        value_length_swa = _gguf_scalar_int(_gguf_value(reader, f"{architecture}.attention.value_length_swa"), key_length_swa)
+        shared_kv_layers = max(0, _gguf_scalar_int(_gguf_value(reader, f"{architecture}.attention.shared_kv_layers"), 0))
+        sliding_window = _gguf_scalar_int(_gguf_value(reader, f"{architecture}.attention.sliding_window"), 0) or None
+        swa_pattern = _gguf_bool_list(_gguf_value(reader, f"{architecture}.attention.sliding_window_pattern"))
+        file_type_raw = _gguf_value(reader, "general.file_type")
+        file_type = _gguf_scalar_int(file_type_raw, -1) if file_type_raw is not None else None
+        if file_type == -1:
+            file_type = None
+        metadata_parameter_count = _gguf_scalar_int(_gguf_value(reader, "general.parameter_count"), 0)
         part_readers = [reader] + [GGUFReader(s) for s in model_parts[1:]]
         tensor_parameter_count = sum(int(tensor.n_elements) for pr in part_readers for tensor in pr.tensors)
-        parameter_count = int(metadata_parameter_count or tensor_parameter_count)
+        parameter_count = metadata_parameter_count or tensor_parameter_count
         weight_bytes = sum(int(tensor.n_bytes) for pr in part_readers for tensor in pr.tensors)
     except Exception as exc:
         raise HTTPException(status_code=422, detail=f"Could not read GGUF metadata: {exc}") from exc
@@ -2962,7 +3050,8 @@ def preflight_model(
     if gpu_non_layer_bytes == 0 and non_layer_bytes > 0:
         gpu_non_layer_bytes = int(non_layer_bytes * 0.5)
 
-    attention_layers = key_layers & value_layers
+    # Union catches k-equals-v layers (e.g. Gemma 4 global attention without attn_v.weight)
+    attention_layers = key_layers | value_layers
     if not attention_layers and fused_qkv_layers:
         attention_layers = fused_qkv_layers
     if not attention_layers:
@@ -2979,12 +3068,36 @@ def preflight_model(
     if part_count > 1:
         warnings.append(f"Split GGUF model ({part_count} parts summed for total weights).")
 
+    sorted_attn_layers = sorted(attention_layers)
+    active_kv_layers = (
+        sorted_attn_layers[:max(1, len(sorted_attn_layers) - shared_kv_layers)]
+        if sorted_attn_layers and shared_kv_layers > 0
+        else sorted_attn_layers
+    )
+    has_per_layer_kv = (
+        len(kv_head_counts) > 1
+        or len(head_counts) > 1
+        or len(key_lengths) > 1
+        or len(value_lengths) > 1
+        or len(swa_pattern) > 1
+        or key_length_swa > 0
+        or value_length_swa > 0
+        or shared_kv_layers > 0
+    )
+
     if kv_metadata_supported and attention_layers:
         eff_attn_layers = len(attention_layers)
         eff_kv_heads = kv_head_count
         eff_k_len = key_length
         eff_v_len = value_length
-        kv_method = "hybrid_ssm_kv" if has_ssm_state else ("swa_full_kv" if sliding_window else "dense_gqa_fp16")
+        if has_ssm_state:
+            kv_method = "hybrid_ssm_kv"
+        elif has_per_layer_kv:
+            kv_method = "per_layer_swa_kv" if sliding_window else "per_layer_kv"
+        elif sliding_window:
+            kv_method = "swa_full_kv"
+        else:
+            kv_method = "dense_gqa_fp16"
     else:
         eff_attn_layers = len(attention_layers) or (0 if has_ssm_state and not attention_layers else layer_count)
         eff_kv_heads = kv_head_count or head_count or 8
@@ -2993,13 +3106,27 @@ def preflight_model(
         kv_method = "conservative_estimate_fp16"
         warnings.append("Attention KV metadata is partial; using conservative VRAM sizing.")
 
-    kv_f16_bytes = (
-        eff_attn_layers
-        * context_size
-        * eff_kv_heads
-        * (eff_k_len + eff_v_len)
-        * 2
-    )
+    if kv_metadata_supported and active_kv_layers and has_per_layer_kv:
+        kv_f16_bytes = 0
+        for layer_idx in active_kv_layers:
+            is_swa = swa_pattern[layer_idx] if layer_idx < len(swa_pattern) else bool(sliding_window and not swa_pattern)
+            l_kv_heads = kv_head_counts[layer_idx] if layer_idx < len(kv_head_counts) else eff_kv_heads
+            l_k_len = key_length_swa if (is_swa and key_length_swa > 0) else (
+                key_lengths[layer_idx] if layer_idx < len(key_lengths) else eff_k_len
+            )
+            l_v_len = (value_length_swa or key_length_swa) if (is_swa and (value_length_swa > 0 or key_length_swa > 0)) else (
+                value_lengths[layer_idx] if layer_idx < len(value_lengths) else eff_v_len
+            )
+            l_seq = min(context_size, sliding_window + 512) if (is_swa and sliding_window and len(swa_pattern) > 1) else context_size
+            kv_f16_bytes += l_seq * l_kv_heads * (l_k_len + l_v_len) * 2
+    else:
+        kv_f16_bytes = (
+            eff_attn_layers
+            * context_size
+            * eff_kv_heads
+            * (eff_k_len + eff_v_len)
+            * 2
+        )
     kv_q8_bytes = (kv_f16_bytes * 34 + 63) // 64
     kv_q4_bytes = (kv_f16_bytes * 18 + 63) // 64
 
@@ -3014,7 +3141,14 @@ def preflight_model(
             f"+{round(ssm_state_bytes / GIB, 2)} GiB state reserve)."
         )
     if sliding_window is not None:
-        warnings.append(f"Sliding-window attention ({sliding_window}); budgeting full KV cache for stability.")
+        if len(swa_pattern) > 1:
+            swa_count = sum(1 for flag in swa_pattern[:eff_attn_layers] if flag)
+            warnings.append(
+                f"Hybrid per-layer attention ({swa_count} SWA[{sliding_window}] + "
+                f"{max(0, eff_attn_layers - swa_count)} global layers)."
+            )
+        else:
+            warnings.append(f"Sliding-window attention ({sliding_window}); budgeting full KV cache for stability.")
 
     gpu_layers = 0
     gpu_weight_bytes = 0
@@ -3156,6 +3290,7 @@ def preflight_model(
 # =====================================================================
 
 def unload_current_model() -> None:
+    STATE.active_dry_config = None
     if STATE.llm is not None:
         log.info(f"Unloading resident model '{STATE.loaded_model}' ...")
         try:
@@ -3181,6 +3316,154 @@ def unload_current_model() -> None:
             gc.collect()
         time.sleep(0.4)
         log.info("Resident model flushed. VRAM released.")
+
+
+def _extract_sampler_params(
+    orig_init_sampler: Any,
+    s_args: Tuple[Any, ...],
+    s_kwargs: Dict[str, Any],
+) -> Dict[str, Any]:
+    defaults: Dict[str, Any] = {
+        "top_k": 40,
+        "top_p": 0.95,
+        "min_p": 0.05,
+        "typical_p": 1.0,
+        "temp": 0.80,
+        "repeat_penalty": 1.0,
+        "frequency_penalty": 0.0,
+        "presence_penalty": 0.0,
+        "tfs_z": 1.0,
+        "mirostat_mode": 0,
+        "mirostat_eta": 0.1,
+        "mirostat_tau": 5.0,
+        "penalize_nl": True,
+        "logits_processor": None,
+        "grammar": None,
+    }
+    try:
+        sig = inspect.signature(orig_init_sampler)
+        if any(
+            p.kind in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)
+            for p in sig.parameters.values()
+        ):
+            raise ValueError("variadic signature")
+        bound = sig.bind(*s_args, **s_kwargs)
+        bound.apply_defaults()
+        defaults.update(bound.arguments)
+        return defaults
+    except Exception:
+        param_names = list(defaults.keys())
+        for idx, val in enumerate(s_args):
+            if idx < len(param_names):
+                defaults[param_names[idx]] = val
+        defaults.update(s_kwargs)
+        return defaults
+
+
+def _build_sampler_with_dry(
+    llm: Any,
+    orig_init_sampler: Any,
+    dry_config: Optional[Dict[str, Any]],
+    prior_tokens: Sequence[int],
+    *s_args: Any,
+    **s_kwargs: Any,
+):
+    dry_mult = float((dry_config or {}).get("dry_multiplier") or 0.0)
+    sampler = None
+    if dry_mult > 0.0 and llm is not None and getattr(llm, "_model", None) is not None:
+        try:
+            from llama_cpp import _internals as llama_internals
+
+            params = _extract_sampler_params(orig_init_sampler, s_args, s_kwargs)
+            candidate = llama_internals.LlamaSampler()
+            if not hasattr(candidate, "add_dry"):
+                raise AttributeError("LlamaSampler.add_dry unavailable")
+
+            logits_processor = params.get("logits_processor")
+            if logits_processor is not None:
+                import numpy as np
+
+                def apply_func(token_data_array: llama_cpp.llama_token_data_array_p):
+                    size = token_data_array.contents.size
+                    data_soa = token_data_array.contents.data
+                    data_soa_address = ctypes.addressof(data_soa.contents)
+                    recarray = np.recarray(
+                        shape=(size,),
+                        dtype=np.dtype(
+                            [("id", np.intc), ("logit", np.single), ("p", np.single)],
+                            align=True,
+                        ),
+                        buf=(llama_cpp.llama_token_data * size).from_address(
+                            data_soa_address
+                        ),
+                    )
+                    for logit_processor in logits_processor:
+                        recarray.logit[:] = logit_processor(llm._input_ids, recarray.logit)
+
+                candidate.add_custom(apply_func)
+
+            candidate.add_dry(
+                llm._model,
+                dry_mult,
+                float(dry_config.get("dry_base", DRY_DEFAULT_BASE)),
+                int(dry_config.get("dry_allowed_length", DRY_DEFAULT_ALLOWED_LENGTH)),
+                int(dry_config.get("dry_penalty_last_n", DRY_DEFAULT_PENALTY_LAST_N)),
+                list(dry_config.get("dry_sequence_breakers") or DRY_DEFAULT_SEQUENCE_BREAKERS),
+            )
+            candidate.add_penalties(
+                n_vocab=llm._n_vocab,
+                penalty_last_n=llm.last_n_tokens_size,
+                penalty_repeat=float(params["repeat_penalty"]),
+                penalty_freq=float(params["frequency_penalty"]),
+                penalty_present=float(params["presence_penalty"]),
+            )
+            grammar = params.get("grammar")
+            if grammar is not None:
+                candidate.add_grammar(llm._model, grammar)
+
+            temp = float(params["temp"])
+            mirostat_mode = int(params["mirostat_mode"])
+            if temp < 0.0:
+                candidate.add_dist(llm._seed)
+            elif temp == 0.0:
+                candidate.add_greedy()
+            elif mirostat_mode == 1:
+                candidate.add_mirostat(
+                    llm._n_vocab,
+                    llm._seed,
+                    float(params["mirostat_tau"]),
+                    float(params["mirostat_eta"]),
+                    100,
+                )
+            elif mirostat_mode == 2:
+                candidate.add_mirostat_v2(
+                    llm._seed,
+                    float(params["mirostat_tau"]),
+                    float(params["mirostat_eta"]),
+                )
+            else:
+                min_keep = 1
+                candidate.add_top_k(int(params["top_k"]))
+                candidate.add_typical(float(params["typical_p"]), min_keep)
+                candidate.add_min_p(float(params["min_p"]), min_keep)
+                candidate.add_top_p(float(params["top_p"]), min_keep)
+                candidate.add_temp(temp)
+                candidate.add_dist(llm._seed)
+
+            sampler = candidate
+        except Exception as exc:
+            log.warning(f"DRY sampler fallback to default chain: {exc}")
+            sampler = None
+
+    if sampler is None:
+        sampler = orig_init_sampler(*s_args, **s_kwargs)
+
+    for tok in prior_tokens or ():
+        try:
+            sampler.accept(int(tok))
+        except Exception:
+            break
+    return sampler
 
 
 def _is_vram_oom_error(exc: Exception) -> bool:
@@ -3380,18 +3663,20 @@ def load_model(
             if chosen is None or STATE.llm is None:
                 raise last_exc or RuntimeError("All model load attempts failed.")
 
-            orig_init_sampler = STATE.llm._init_sampler
+            llm_ref = STATE.llm
+            orig_init_sampler = llm_ref._init_sampler
 
             def _patched_init_sampler(*s_args, **s_kwargs):
-                sampler = orig_init_sampler(*s_args, **s_kwargs)
-                for tok in STATE.prior_assistant_tokens:
-                    try:
-                        sampler.accept(int(tok))
-                    except Exception:
-                        break
-                return sampler
+                return _build_sampler_with_dry(
+                    llm_ref,
+                    orig_init_sampler,
+                    STATE.active_dry_config,
+                    STATE.prior_assistant_tokens,
+                    *s_args,
+                    **s_kwargs,
+                )
 
-            STATE.llm._init_sampler = _patched_init_sampler
+            llm_ref._init_sampler = _patched_init_sampler
         except Exception as exc:
             log.error(f"Load failed: {exc}")
             log.error(traceback.format_exc())
@@ -3526,6 +3811,77 @@ _MODEL_CATALOG: List[Dict[str, Any]] = [
 ]
 
 _HF_REPO_ID_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
+_QUANT_QUERY_RE = re.compile(
+    r"(?:^|[\s_-])((?:i?q[2-8](?:_[a-z0-9_]+)?)|f16|bf16)(?=$|[\s_-])",
+    re.IGNORECASE,
+)
+
+
+def _search_hf_gguf_repos(query: str, limit: int = 12) -> Dict[str, Any]:
+    raw = str(query or "").strip()
+    if not raw:
+        raise HTTPException(
+            status_code=400,
+            detail="Enter a model name, keyword, or owner/repo to search.",
+        )
+    capped_limit = max(1, min(int(limit or 12), 25))
+    quant_match = _QUANT_QUERY_RE.search(raw)
+    preferred_quant = quant_match.group(1).lower() if quant_match else ""
+
+    import requests
+
+    def _fetch(term: str) -> List[Dict[str, Any]]:
+        resp = requests.get(
+            "https://huggingface.co/api/models",
+            params={
+                "search": term,
+                "filter": "gguf",
+                "sort": "downloads",
+                "direction": -1,
+                "limit": capped_limit,
+            },
+            headers={"User-Agent": "GHostPCP/1.5"},
+            timeout=12,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        return payload if isinstance(payload, list) else []
+
+    try:
+        candidates = _fetch(raw)
+        if len(candidates) < 3 and preferred_quant:
+            broad = re.sub(r"[\s_-]+", " ", _QUANT_QUERY_RE.sub(" ", raw)).strip()
+            if len(broad) >= 2 and broad.lower() != raw.lower():
+                candidates = candidates + _fetch(broad)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"HuggingFace search failed: {exc}") from exc
+
+    merged: Dict[str, Dict[str, Any]] = {}
+    for item in candidates:
+        if not isinstance(item, dict) or item.get("private"):
+            continue
+        repo_id = str(item.get("id") or "").strip()
+        if not repo_id or repo_id in merged:
+            continue
+        merged[repo_id] = {
+            "repo_id": repo_id,
+            "downloads": int(item.get("downloads") or 0),
+            "likes": int(item.get("likes") or 0),
+            "gated": bool(item.get("gated")),
+        }
+
+    results = sorted(
+        merged.values(),
+        key=lambda row: (row["downloads"], row["likes"]),
+        reverse=True,
+    )[:capped_limit]
+    return {
+        "query": raw,
+        "preferred_quant": preferred_quant,
+        "results": results,
+    }
 
 
 def _validate_hf_repo_id(repo_id: str) -> str:
@@ -3826,11 +4182,17 @@ class ChatRequest(BaseModel):
     top_k: Optional[StrictInt] = Field(default=None, ge=0, le=200)
     repeat_penalty: Optional[float] = Field(default=None, ge=0.0, le=2.0)
     presence_penalty: Optional[float] = Field(default=None, ge=-2.0, le=2.0)
+    dry_multiplier: Optional[float] = Field(default=None, ge=0.0, le=5.0)
+    dry_base: Optional[float] = Field(default=None, ge=1.0, le=4.0)
+    dry_allowed_length: Optional[StrictInt] = Field(default=None, ge=1, le=20)
+    dry_penalty_last_n: Optional[StrictInt] = Field(default=None, ge=-1, le=32768)
+    dry_sequence_breakers: Optional[List[StrictStr]] = None
     max_tokens: Optional[StrictInt] = Field(default=None, ge=1, le=32768)
     stream: Optional[bool] = False
     stop: Optional[Union[str, List[str]]] = None
     seed: Optional[StrictInt] = None
     use_pcp: Optional[bool] = None
+    use_system_prompt: Optional[bool] = None
     pcp_top_k: Optional[int] = Field(default=None, ge=1, le=12)
     show_reasoning: Optional[bool] = None
     use_web: Optional[bool] = None
@@ -3859,8 +4221,12 @@ class LoaderSettings(BaseModel):
     mmproj_model: StrictStr = Field(default="auto", max_length=255)
     chat_format: ChatFormat = "auto"
     auto_mount_model: bool = True
+    ui_theme: Literal["wilde-neon", "phosphor-terminal", "velvet-crimson", "paper-daylight"] = "wilde-neon"
+    ui_icon_style: Literal["auto", "signature", "minimal"] = "auto"
+    default_user_name: StrictStr = Field(default="", max_length=120)
     system_prompt: StrictStr = Field(default=DEFAULT_SETTINGS["system_prompt"], max_length=12000)
     pcp_enabled: bool = True
+    system_prompt_enabled: bool = True
     pcp_top_k: StrictInt = Field(default=4, ge=1, le=12)
     tts_engine: Literal["piper", "openai_api"] = "piper"
     tts_voice: StrictStr = Field(default="silas", min_length=1, max_length=128)
@@ -3884,6 +4250,7 @@ class LoaderSettings(BaseModel):
     top_k: StrictInt = Field(default=40, ge=0, le=200)
     repeat_penalty: float = Field(default=1.0, ge=0.0, le=2.0)
     presence_penalty: float = Field(default=0.0, ge=-2.0, le=2.0)
+    dry_multiplier: float = Field(default=0.0, ge=0.0, le=5.0)
     seed: Optional[StrictInt] = None
     max_tokens: StrictInt = Field(default=512, ge=1, le=8192)
     stop_sequences: StrictStr = Field(default="", max_length=2000)
@@ -3926,6 +4293,15 @@ class PersonaUpdateRequest(BaseModel):
     preferred_model: Optional[StrictStr] = Field(default=None, max_length=255)
     protected_words: Optional[StrictStr] = Field(default=None, max_length=8000)
     blocked_phrases: Optional[StrictStr] = Field(default=None, max_length=8000)
+
+
+class BulkProfileApplyRequest(BaseModel):
+    user_name: Optional[StrictStr] = Field(default=None, max_length=120)
+    tts_voice: Optional[StrictStr] = Field(default=None, min_length=1, max_length=128)
+    preferred_model: Optional[StrictStr] = Field(default=None, max_length=255)
+    apply_user_name: bool = True
+    apply_voice: bool = False
+    apply_model: bool = False
 
 
 class SaveSessionRequest(BaseModel):
@@ -4258,6 +4634,11 @@ def models_catalog():
     }
 
 
+@app.get("/v1/models/hf-search", dependencies=[Depends(verify_access)])
+def models_hf_search(q: str, limit: int = 12):
+    return _search_hf_gguf_repos(q, limit=limit)
+
+
 @app.get("/v1/models/hf-files", dependencies=[Depends(verify_access)])
 def models_hf_files(repo_id: str):
     return _list_hf_repo_ggufs(repo_id)
@@ -4452,6 +4833,50 @@ def status(request: Request):
     }
 
 
+@app.get("/v1/info", dependencies=[Depends(verify_access)])
+def system_info():
+    """Return version, hardware summary, active model, and local folder paths."""
+    devices = _probe_gpu_devices()
+    ram_total, _ = _probe_system_ram()
+    return {
+        "version": APP_VERSION,
+        "engine": "GHostPCP",
+        "is_frozen": IS_FROZEN,
+        "python_version": sys.version.split()[0],
+        "platform": sys.platform,
+        "backend": BACKEND_NAME,
+        "physical_cores": N_THREADS,
+        "gpu_devices": [
+            {
+                "name": str(d.get("name") or "GPU"),
+                "total_gib": round(int(d.get("total_bytes") or 0) / GIB, 2),
+                "free_gib": round(int(d.get("free_bytes") or 0) / GIB, 2),
+            }
+            for d in devices
+        ],
+        "system_ram_gib": round(ram_total / GIB, 1) if ram_total else 0.0,
+        "resident_model": STATE.loaded_model,
+        "mmproj_model": STATE.loaded_mmproj,
+        "vision_capable": STATE.loaded_vision_capable,
+        "n_ctx": STATE.loaded_context_size,
+        "gpu_layers": STATE.loaded_gpu_layers,
+        "paths": {
+            "app_dir": str(APP_DIR),
+            "model_dir": str(MODEL_DIR),
+            "pcp_data_dir": str(PCP_DATA_DIR),
+            "piper_dir": str(PIPER_MODEL_DIR),
+            "stt_dir": str(BUNDLED_STT_DIR),
+            "settings_path": str(SETTINGS_PATH),
+            "log_path": str(LOG_PATH),
+        },
+        "publisher": "Wilde Mind Press",
+        "website_url": "https://ghost.wildemindpress.com",
+        "contact_email": "info@wildemindpress.com",
+        "license": "GPL-3.0-or-later",
+        "repo_url": "https://github.com/realkellyspear/GHostPCP",
+    }
+
+
 # =====================================================================
 # PERSONA PROFILES & ISOLATED FOLDER ROUTES
 # =====================================================================
@@ -4488,6 +4913,44 @@ def create_persona(req: PersonaCreateRequest):
         return {"persona": activated["persona"], "messages": activated["messages"]}
     reg = _load_persona_registry()
     return {"persona": _persona_summary(created, reg.get("active_persona_id")), "messages": list(STATE.conversation)}
+
+
+@app.post("/v1/personas/apply-profile", dependencies=[Depends(verify_access)])
+def apply_profile_to_all_personas(req: BulkProfileApplyRequest):
+    """Apply shared user/profile preferences across all saved AI personas."""
+    if req.apply_user_name and req.user_name is not None:
+        settings = load_settings()
+        settings["default_user_name"] = req.user_name.strip()
+        save_settings(LoaderSettings(**settings))
+
+    reg = _load_persona_registry()
+    if not _personas_registry_path().is_file() and reg.get("personas"):
+        _save_persona_registry(reg)
+
+    updates: Dict[str, Any] = {}
+    if req.apply_user_name and req.user_name is not None:
+        updates["user_name"] = req.user_name.strip()
+    if req.apply_voice and req.tts_voice:
+        updates["tts_voice"] = req.tts_voice.strip()
+    if req.apply_model and req.preferred_model is not None:
+        updates["preferred_model"] = req.preferred_model.strip()
+
+    updated_count = 0
+    if updates:
+        for p in reg.get("personas") or []:
+            pid = p.get("id")
+            if pid:
+                _update_persona_entry(pid, updates)
+                updated_count += 1
+
+    latest_reg = _load_persona_registry()
+    active_id = latest_reg.get("active_persona_id")
+    summaries = [_persona_summary(p, active_id) for p in (latest_reg.get("personas") or [])]
+    return {
+        "updated_count": updated_count,
+        "personas": summaries,
+        "active_persona_id": active_id,
+    }
 
 
 @app.put("/v1/personas/{persona_id}", dependencies=[Depends(verify_access)])
@@ -4558,6 +5021,22 @@ def upsert_persona_fact_endpoint(persona_id: str, req: FactCreateRequest):
         category=req.category,
         pinned=req.pinned,
         fact_id=req.id,
+    )
+    return {"fact": fact, "facts": _load_persona_facts(p_dir)}
+
+
+@app.put("/v1/personas/{persona_id}/facts/{fact_id}", dependencies=[Depends(verify_access)])
+def update_persona_fact_endpoint(persona_id: str, fact_id: str, req: FactCreateRequest):
+    _, p_dir = _persona_dir_or_404(persona_id)
+    fact = _add_or_update_persona_fact(
+        p_dir,
+        subject=req.subject,
+        fact=req.fact,
+        aliases=req.aliases,
+        category=req.category,
+        pinned=req.pinned,
+        fact_id=fact_id,
+        require_existing=True,
     )
     return {"fact": fact, "facts": _load_persona_facts(p_dir)}
 
@@ -4950,7 +5429,7 @@ def _capture_session_continuity_note(raw_msgs: List[Dict[str, Any]]) -> str:
     return ""
 
 
-def _merge_continuity_notes(existing: str, new_note: str, max_entries: int = 10, max_chars: int = 2400) -> str:
+def _merge_continuity_notes(existing: str, new_note: str, max_entries: int = 4, max_chars: int = 800) -> str:
     note = re.sub(r"\s+", " ", str(new_note or "")).strip()
     if not note:
         return str(existing or "").strip()
@@ -5805,9 +6284,36 @@ def _llm_web_query_rewriter(user_prompt: str) -> str:
         return "NONE"
 
 
+_MICRO_GREETING_WORDS = {
+    "hi", "hey", "hello", "yo", "sup", "hiya", "gm", "gn",
+    "morning", "evening", "afternoon", "good morning", "good evening",
+    "good afternoon", "good night", "ok", "okay", "k", "kk", "cool",
+    "nice", "lol", "lmao", "haha", "thanks", "thank", "thx", "test", "testing",
+}
+
+
+def _is_trivial_greeting(text: str, persona_name: str = "") -> bool:
+    """Return True for standalone micro-greetings so Turn 1 doesn't pull heavy archive flashbacks."""
+    cleaned = re.sub(r"[^\w\s]", " ", str(text or "").lower())
+    tokens = [tok for tok in cleaned.split() if tok]
+    if not tokens or len(tokens) > 3:
+        return False
+    joined = " ".join(tokens)
+    if joined in _MICRO_GREETING_WORDS:
+        return True
+    name_tokens = {tok for tok in re.sub(r"[^\w\s]", " ", str(persona_name or "").lower()).split() if tok}
+    non_name = [tok for tok in tokens if tok not in name_tokens]
+    return bool(non_name) and " ".join(non_name) in _MICRO_GREETING_WORDS and tokens[0] in _MICRO_GREETING_WORDS
+
+
 def _prepare_pcp_messages(req: ChatRequest) -> Tuple[List[Dict[str, Any]], bool]:
     settings = load_settings()
     use_pcp = req.use_pcp if req.use_pcp is not None else bool(settings.get("pcp_enabled", True))
+    use_system_prompt = (
+        req.use_system_prompt
+        if req.use_system_prompt is not None
+        else bool(settings.get("system_prompt_enabled", True))
+    )
     top_k = req.pcp_top_k or int(settings.get("pcp_top_k", 4))
     show_reasoning = req.show_reasoning if req.show_reasoning is not None else bool(settings.get("show_reasoning", False))
     use_web = req.use_web if req.use_web is not None else bool(settings.get("web_enabled", False))
@@ -5869,6 +6375,7 @@ def _prepare_pcp_messages(req: ChatRequest) -> Tuple[List[Dict[str, Any]], bool]
         latest_user_text,
     ).strip()
     retrieval_query = query_core or latest_user_text
+    has_prior_turns = False
     if retrieval_query and len(query_core) < 120 and latest_user_idx is not None:
         prior_turns: List[str] = []
         for msg in raw_messages[:latest_user_idx]:
@@ -5878,6 +6385,7 @@ def _prepare_pcp_messages(req: ChatRequest) -> Tuple[List[Dict[str, Any]], bool]
                 if cleaned:
                     prior_turns.append(cleaned[:200])
         if prior_turns:
+            has_prior_turns = True
             retrieval_query = "\n".join(prior_turns[-3:] + [retrieval_query])
 
     configured_custom = strip_builtin_system_prompt(settings.get("system_prompt") or "")
@@ -5889,57 +6397,75 @@ def _prepare_pcp_messages(req: ChatRequest) -> Tuple[List[Dict[str, Any]], bool]
     elif _personas_registry_path().is_file() and not (has_system and incoming_sys):
         target_persona = _get_active_persona()
 
-    if has_system and "ARCHIVE EXCERPTS:" in incoming_sys:
-        effective_sys = incoming_sys
-    elif target_persona is not None:
-        notes_source = (
-            strip_builtin_system_prompt(incoming_sys)
-            if (has_system and incoming_sys)
-            else (target_persona.get("notes") or configured_custom)
-        )
-        persona_prefix = build_persona_prompt_prefix(
-            name=target_persona.get("name", ""),
-            user_name=target_persona.get("user_name", ""),
-            never_forget=target_persona.get("never_forget", ""),
-            notes=notes_source,
-            continuity_notes=target_persona.get("continuity_notes", ""),
-        )
-        effective_sys = _build_effective_system_prompt(persona_prefix)
-    else:
-        custom_prefix = strip_builtin_system_prompt(incoming_sys) if (has_system and incoming_sys) else configured_custom
-        effective_sys = _build_effective_system_prompt(custom_prefix)
+    if use_system_prompt:
+        if has_system and "ARCHIVE EXCERPTS:" in incoming_sys:
+            effective_sys = incoming_sys
+        elif target_persona is not None:
+            notes_source = (
+                strip_builtin_system_prompt(incoming_sys)
+                if (has_system and incoming_sys)
+                else (target_persona.get("notes") or configured_custom)
+            )
+            effective_user_name = str(target_persona.get("user_name") or "").strip() or str(settings.get("default_user_name") or "").strip()
+            persona_prefix = build_persona_prompt_prefix(
+                name=target_persona.get("name", ""),
+                user_name=effective_user_name,
+                never_forget=target_persona.get("never_forget", ""),
+                notes=notes_source,
+                continuity_notes=target_persona.get("continuity_notes", ""),
+            )
+            effective_sys = _build_effective_system_prompt(persona_prefix)
+        else:
+            custom_prefix = strip_builtin_system_prompt(incoming_sys) if (has_system and incoming_sys) else configured_custom
+            effective_sys = _build_effective_system_prompt(custom_prefix)
 
-    if has_system:
-        raw_messages[0]["content"] = effective_sys
-    else:
-        raw_messages.insert(0, {"role": "system", "content": effective_sys})
+        if has_system:
+            raw_messages[0]["content"] = effective_sys
+        else:
+            raw_messages.insert(0, {"role": "system", "content": effective_sys})
 
-    # Inject date-only wall-clock anchor after static persona/rules to preserve intra-day KV prefix reuse
-    if "Current local date:" not in raw_messages[0]["content"]:
-        date_anchor = datetime.now().strftime("%Y-%m-%d (%A)")
-        raw_messages[0]["content"] = (
-            raw_messages[0]["content"].rstrip()
-            + f"\n\nTEMPORAL ANCHOR:\nCurrent local date: {date_anchor}"
-        )
-
-    # Inject structured Core Facts & Relationships for the active/target persona
-    facts_dir = (
-        _resolve_persona_folder(target_persona["folder"])
-        if target_persona is not None
-        else _get_active_pcp_dir()
-    )
-    persona_facts = _load_persona_facts(facts_dir)
-    if persona_facts and "CORE FACTS & RELATIONSHIPS:" not in raw_messages[0]["content"]:
-        facts_block = format_core_facts_block(persona_facts, query=retrieval_query or latest_user_text, max_facts=12)
-        if facts_block:
+        # Inject date-only wall-clock anchor after static persona/rules to preserve intra-day KV prefix reuse
+        if "Current local date:" not in raw_messages[0]["content"]:
+            date_anchor = datetime.now().strftime("%Y-%m-%d (%A)")
             raw_messages[0]["content"] = (
                 raw_messages[0]["content"].rstrip()
-                + "\n\n"
-                + facts_block
+                + f"\n\nTEMPORAL ANCHOR:\nCurrent local date: {date_anchor}"
             )
 
-    # Inject Hybrid PCP archive excerpts
-    can_search_index = use_pcp and PCP_INDEX is not None and PCP_INDEX.ready and bool(retrieval_query)
+        # Inject structured Core Facts & Relationships for the active/target persona
+        facts_dir = (
+            _resolve_persona_folder(target_persona["folder"])
+            if target_persona is not None
+            else _get_active_pcp_dir()
+        )
+        persona_facts = _load_persona_facts(facts_dir)
+        if persona_facts and "CORE FACTS & RELATIONSHIPS:" not in raw_messages[0]["content"]:
+            facts_block = format_core_facts_block(persona_facts, query=retrieval_query or latest_user_text, max_facts=8)
+            if facts_block:
+                raw_messages[0]["content"] = (
+                    raw_messages[0]["content"].rstrip()
+                    + "\n\n"
+                    + facts_block
+                )
+    else:
+        raw_messages = [m for m in raw_messages if m.get("role") != "system"]
+
+    def _sys_text_now() -> str:
+        if raw_messages and raw_messages[0].get("role") == "system":
+            return str(raw_messages[0].get("content") or "")
+        return ""
+
+    def _append_system_section(section: str) -> None:
+        if raw_messages and raw_messages[0].get("role") == "system":
+            existing = str(raw_messages[0].get("content") or "").rstrip()
+            raw_messages[0]["content"] = f"{existing}\n\n{section}".strip() if existing else section
+        else:
+            raw_messages.insert(0, {"role": "system", "content": section})
+
+    # Inject Hybrid PCP archive excerpts (skip heavy archival lookup on standalone micro-greetings)
+    active_p_name = target_persona.get("name", "") if target_persona is not None else ""
+    skip_for_greeting = (not has_prior_turns) and _is_trivial_greeting(query_core or latest_user_text, active_p_name)
+    can_search_index = use_pcp and PCP_INDEX is not None and PCP_INDEX.ready and bool(retrieval_query) and not skip_for_greeting
     if can_search_index and target_persona is not None:
         try:
             can_search_index = PCP_INDEX.data_dir.resolve() == _resolve_persona_folder(target_persona["folder"]).resolve()
@@ -5950,12 +6476,12 @@ def _prepare_pcp_messages(req: ChatRequest) -> Tuple[List[Dict[str, Any]], bool]
             excerpts = PCP_INDEX.search_formatted(retrieval_query, limit=top_k)
         else:
             excerpts = PCP_INDEX.search(retrieval_query, limit=top_k)
-        if excerpts and "ARCHIVE EXCERPTS:" not in raw_messages[0]["content"]:
+        if excerpts and "ARCHIVE EXCERPTS:" not in _sys_text_now():
             archive_block = "\n\n---\n\n".join(excerpts)
-            raw_messages[0]["content"] = raw_messages[0]["content"].rstrip() + "\n\nARCHIVE EXCERPTS:\n" + archive_block
+            _append_system_section("ARCHIVE EXCERPTS:\n" + archive_block)
 
     # Opt-in live web search & URL reader (strictly off unless use_web=True)
-    if use_web and query_core and "WEB RESULTS:" not in raw_messages[0]["content"]:
+    if use_web and query_core and "WEB RESULTS:" not in _sys_text_now():
         web_mode = str(settings.get("web_search_mode") or "smart")
         rewriter = _llm_web_query_rewriter if web_mode == "smart" else None
         try:
@@ -5972,14 +6498,11 @@ def _prepare_pcp_messages(req: ChatRequest) -> Tuple[List[Dict[str, Any]], bool]
             turn_warnings.extend(web_res.get("warnings") or [])
             ctx_block = str(web_res.get("context_block") or "").strip()
             if ctx_block:
-                grounding_note = build_web_grounding_note(cite_sources=bool(web_cite))
-                raw_messages[0]["content"] = (
-                    raw_messages[0]["content"].rstrip()
-                    + "\n\n"
-                    + grounding_note
-                    + "\n"
-                    + ctx_block
-                )
+                if use_system_prompt:
+                    grounding_note = build_web_grounding_note(cite_sources=bool(web_cite))
+                    _append_system_section(grounding_note + "\n" + ctx_block)
+                else:
+                    _append_system_section(ctx_block)
         except Exception as exc:
             log.warning(f"Web lookup error: {exc}")
             turn_warnings.append(f"Web lookup failed: {exc}")
@@ -5991,10 +6514,7 @@ def _prepare_pcp_messages(req: ChatRequest) -> Tuple[List[Dict[str, Any]], bool]
     if last_user_msg is not None:
         last_user_plain = _extract_message_plain_text(last_user_msg.get("content"))
         if "[Attached File:" in last_user_plain:
-            reminder = (
-                "[Respond directly to the attached text above by referencing its actual scenes, characters, and details. "
-                "Do not repeat or paraphrase your previous reply.]"
-            )
+            reminder = "[Respond directly to the attached text above by referencing its concrete details.]"
             if reminder not in last_user_plain:
                 last_user_msg["content"] = _append_text_to_message_content(
                     last_user_msg.get("content"),
@@ -6059,6 +6579,8 @@ def _prepare_pcp_messages(req: ChatRequest) -> Tuple[List[Dict[str, Any]], bool]
         "ctx_pct": ctx_pct,
         "auto_archived_turns": auto_archived_turns,
         "web_used": bool(use_web and turn_sources),
+        "use_pcp": bool(use_pcp),
+        "use_system_prompt": bool(use_system_prompt),
     }
 
     return raw_messages, show_reasoning
@@ -6102,6 +6624,30 @@ def _chat_completion_args(req: ChatRequest, prepared_messages: List[Dict[str, An
             STATE.prior_assistant_tokens = []
     else:
         STATE.prior_assistant_tokens = []
+
+    dry_multiplier = float(pick("dry_multiplier", 0.0))
+    if dry_multiplier > 0.0:
+        STATE.active_dry_config = {
+            "dry_multiplier": dry_multiplier,
+            "dry_base": float(req.dry_base) if req.dry_base is not None else DRY_DEFAULT_BASE,
+            "dry_allowed_length": (
+                int(req.dry_allowed_length)
+                if req.dry_allowed_length is not None
+                else DRY_DEFAULT_ALLOWED_LENGTH
+            ),
+            "dry_penalty_last_n": (
+                int(req.dry_penalty_last_n)
+                if req.dry_penalty_last_n is not None
+                else DRY_DEFAULT_PENALTY_LAST_N
+            ),
+            "dry_sequence_breakers": (
+                list(req.dry_sequence_breakers)
+                if req.dry_sequence_breakers is not None
+                else list(DRY_DEFAULT_SEQUENCE_BREAKERS)
+            ),
+        }
+    else:
+        STATE.active_dry_config = None
 
     args = {
         "messages": prepared_messages,
@@ -6612,6 +7158,7 @@ if __name__ == "__main__":
                     min_size=(920, 660),
                     background_color="#090a0d",
                     resizable=True,
+                    text_select=True,
                 )
                 webview.start()
             finally:

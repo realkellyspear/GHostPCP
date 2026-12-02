@@ -1,7 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Kelly Spear -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="wilde-neon" data-icons="signature">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,18 +11,130 @@
     <link rel="icon" type="image/x-icon" href="/assets/ghost_icon.ico">
     <title>GHostPCP // GPU Hosted Pure Concentrated Personality</title>
     <style>
-        :root {
+        :root,
+        html[data-theme="wilde-neon"] {
             --bg: #090a0d;
+            --bg-glow: #171322;
+            --rail-bg: rgba(12, 13, 17, 0.96);
+            --header-bg: rgba(12, 13, 17, 0.94);
             --panel: #111318;
             --panel-raised: #181a21;
+            --panel-inset: #0d0e13;
+            --empty-bg: rgba(17, 19, 24, 0.78);
+            --user-bubble: #171420;
+            --code-bg: #1b1d26;
             --line: #2a2d35;
+            --modal-border: #403752;
+            --drop-border: #4f4370;
             --purple: #9a7bff;
+            --accent-hover: #b09aff;
+            --accent-grad-start: #7a5af8;
+            --accent-ink: #100d18;
+            --accent-soft: rgba(154, 123, 255, 0.12);
+            --accent-border: rgba(154, 123, 255, 0.5);
             --purple-glow: 0 0 16px rgba(154, 123, 255, 0.22);
             --text: #f1f0f5;
+            --text-strong: #ffffff;
+            --label-text: #d0ced9;
+            --em-text: #dcd6f7;
+            --chip-text: #d6caff;
             --muted: #a6a5ae;
             --ok: #5fe3a1;
             --warn: #ffc56e;
             --danger: #ff8585;
+        }
+        html[data-theme="phosphor-terminal"] {
+            --bg: #080c0a;
+            --bg-glow: #0f2119;
+            --rail-bg: rgba(9, 14, 11, 0.97);
+            --header-bg: rgba(9, 14, 11, 0.95);
+            --panel: #0e1512;
+            --panel-raised: #141f1a;
+            --panel-inset: #090e0b;
+            --empty-bg: rgba(14, 21, 18, 0.84);
+            --user-bubble: #11221a;
+            --code-bg: #121d17;
+            --line: #22362c;
+            --modal-border: #2d5240;
+            --drop-border: #366951;
+            --purple: #46e89a;
+            --accent-hover: #6ff2b3;
+            --accent-grad-start: #23b873;
+            --accent-ink: #06150e;
+            --accent-soft: rgba(70, 232, 154, 0.12);
+            --accent-border: rgba(70, 232, 154, 0.48);
+            --purple-glow: 0 0 16px rgba(70, 232, 154, 0.2);
+            --text: #e4f2eb;
+            --text-strong: #f6fff9;
+            --label-text: #c2dcd0;
+            --em-text: #f3c38c;
+            --chip-text: #b7f7d8;
+            --muted: #8aa899;
+            --ok: #46e89a;
+            --warn: #f4b266;
+            --danger: #ff7b7b;
+        }
+        html[data-theme="velvet-crimson"] {
+            --bg: #0d080b;
+            --bg-glow: #26111b;
+            --rail-bg: rgba(15, 9, 13, 0.97);
+            --header-bg: rgba(15, 9, 13, 0.95);
+            --panel: #160f13;
+            --panel-raised: #20161c;
+            --panel-inset: #100a0d;
+            --empty-bg: rgba(22, 15, 19, 0.84);
+            --user-bubble: #24131c;
+            --code-bg: #1d1218;
+            --line: #38252f;
+            --modal-border: #5c3548;
+            --drop-border: #734059;
+            --purple: #eb6b8a;
+            --accent-hover: #f488a2;
+            --accent-grad-start: #c94b6d;
+            --accent-ink: #1a080e;
+            --accent-soft: rgba(235, 107, 138, 0.13);
+            --accent-border: rgba(235, 107, 138, 0.5);
+            --purple-glow: 0 0 16px rgba(235, 107, 138, 0.22);
+            --text: #f6edea;
+            --text-strong: #fffaf7;
+            --label-text: #dfd0cb;
+            --em-text: #f3cfa4;
+            --chip-text: #ffd4df;
+            --muted: #b39ca3;
+            --ok: #6ce0a7;
+            --warn: #f3c677;
+            --danger: #ff8080;
+        }
+        html[data-theme="paper-daylight"] {
+            --bg: #f4f4f1;
+            --bg-glow: #f4f4f1;
+            --rail-bg: #ebebe6;
+            --header-bg: rgba(244, 244, 241, 0.96);
+            --panel: #ffffff;
+            --panel-raised: #f8f8f6;
+            --panel-inset: #edede8;
+            --empty-bg: #ffffff;
+            --user-bubble: #eaeef5;
+            --code-bg: #f0f0ec;
+            --line: #d4d4ce;
+            --modal-border: #bcbcb4;
+            --drop-border: #9e9e96;
+            --purple: #2c3444;
+            --accent-hover: #1d232f;
+            --accent-grad-start: #434f66;
+            --accent-ink: #ffffff;
+            --accent-soft: rgba(44, 52, 68, 0.08);
+            --accent-border: rgba(44, 52, 68, 0.38);
+            --purple-glow: 0 2px 8px rgba(0, 0, 0, 0.07);
+            --text: #1b1d21;
+            --text-strong: #0d0e11;
+            --label-text: #343840;
+            --em-text: #2c3444;
+            --chip-text: #242b38;
+            --muted: #62666f;
+            --ok: #197a4b;
+            --warn: #9c6214;
+            --danger: #c43232;
         }
         * {
             box-sizing: border-box;
@@ -42,58 +154,238 @@
             background: var(--purple);
         }
         body {
-            background: radial-gradient(ellipse at 50% -30%, #171322 0, var(--bg) 58%);
+            background: radial-gradient(ellipse at 50% -30%, var(--bg-glow) 0, var(--bg) 58%);
             color: var(--text);
             font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
             margin: 0;
             height: 100vh;
             height: 100dvh;
             display: flex;
-            flex-direction: column;
+            flex-direction: row;
+            overflow: hidden;
             font-size: 14px;
+        }
+        .side-rail {
+            width: 64px;
+            flex-shrink: 0;
+            background: var(--rail-bg);
+            border-right: 1px solid var(--line);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 10px 8px;
+            transition: width 0.18s ease;
+            z-index: 15;
+            overflow-y: auto;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .side-rail.expanded {
+            width: 218px;
+            padding: 10px 10px;
+        }
+        .rail-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            min-height: 46px;
+            padding: 6px;
+            border-radius: 10px;
+            background: var(--accent-soft);
+            border: 1px solid var(--accent-border);
+            color: var(--text);
+            cursor: pointer;
+            transition: 0.18s;
+        }
+        .side-rail.expanded .rail-toggle {
+            justify-content: flex-start;
+            padding: 6px 10px;
+        }
+        .rail-toggle:hover:not(:disabled) {
+            background: var(--accent-soft);
+            border-color: var(--purple);
+            box-shadow: var(--purple-glow);
+        }
+        .rail-ghost-img {
+            width: 32px;
+            height: 32px;
+            object-fit: contain;
+            flex-shrink: 0;
+        }
+        .rail-ghost-svg {
+            width: 26px;
+            height: 26px;
+            fill: none;
+            stroke: var(--purple);
+            stroke-width: 1.9;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            flex-shrink: 0;
+        }
+        .rail-brand {
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+            overflow: hidden;
+            flex: 1;
+            text-align: left;
+            color: var(--text);
+        }
+        .rail-brand span {
+            color: var(--purple);
+        }
+        .rail-chevron {
+            font-size: 13px;
+            color: var(--muted);
+            flex-shrink: 0;
+        }
+        .rail-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            flex: 1;
+        }
+        .rail-bottom {
+            margin-top: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            padding-top: 8px;
+            border-top: 1px solid var(--line);
+            flex-shrink: 0;
+        }
+        .rail-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 11px;
+            width: 100%;
+            min-height: 40px;
+            padding: 7px 8px;
+            border-radius: 9px;
+            background: transparent;
+            color: var(--text);
+            border: 1px solid transparent;
+            font-size: 12.5px;
+            font-weight: 650;
+            text-align: left;
+            white-space: nowrap;
+        }
+        .side-rail.expanded .rail-btn {
+            justify-content: flex-start;
+            padding: 7px 11px;
+        }
+        .rail-btn img.icon-sig {
+            width: 24px;
+            height: 24px;
+            object-fit: contain;
+            flex-shrink: 0;
+        }
+        .rail-btn svg.icon-min {
+            width: 20px;
+            height: 20px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.9;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            flex-shrink: 0;
+        }
+        html[data-icons="signature"] .icon-min {
+            display: none;
+        }
+        html[data-icons="minimal"] .icon-sig {
+            display: none;
+        }
+        .rail-btn:hover:not(:disabled) {
+            border-color: var(--purple);
+            color: var(--text-strong);
+            background: var(--accent-soft);
+            box-shadow: var(--purple-glow);
+        }
+        .rail-btn.rail-primary {
+            background: var(--accent-soft);
+            border-color: var(--accent-border);
+            color: var(--text-strong);
+        }
+        .rail-btn.rail-primary:hover:not(:disabled) {
+            background: var(--accent-soft);
+            border-color: var(--purple);
+        }
+        .rail-sep {
+            height: 1px;
+            background: var(--line);
+            margin: 3px 4px;
+            flex-shrink: 0;
+        }
+        .side-rail:not(.expanded) .rail-label,
+        .side-rail:not(.expanded) .rail-brand,
+        .side-rail:not(.expanded) .rail-chevron {
+            display: none;
+        }
+        .rail-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+            z-index: 14;
+            backdrop-filter: blur(2px);
+        }
+        .app-main {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            overflow: hidden;
         }
         header {
             border-bottom: 1px solid var(--line);
-            padding: 12px 20px;
+            padding: 9px 18px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
             flex-wrap: wrap;
-            background: rgba(12, 13, 17, 0.94);
+            background: var(--header-bg);
+            flex-shrink: 0;
         }
-        .brand {
-            display: flex;
+        .mobile-hamburger {
+            display: none;
             align-items: center;
-            gap: 12px;
+            justify-content: center;
+            gap: 6px;
+            padding: 6px 9px;
+            background: var(--accent-soft);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            color: var(--text);
+            flex-shrink: 0;
         }
-        .brand img {
-            width: 240px;
-            max-width: 42vw;
-            height: auto;
-            object-fit: contain;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            color: var(--text);
+            flex-shrink: 0;
         }
-        .brand-titles {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-        .logo {
-            font-size: 18px;
-            font-weight: 750;
-            color: var(--purple);
-            letter-spacing: 0.03em;
-        }
-        .subtitle {
-            font-size: 11.5px;
-            color: var(--muted);
-            letter-spacing: 0.01em;
+        .mobile-hamburger svg {
+            width: 18px;
+            height: 18px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 2.2;
+            stroke-linecap: round;
         }
         .header-controls {
             display: flex;
             gap: 8px;
             align-items: center;
             flex-wrap: wrap;
+            flex: 1;
+            min-width: 0;
         }
         .badge {
             font-size: 12px;
@@ -111,13 +403,13 @@
             color: var(--text);
         }
         .badge.active {
-            border-color: rgba(154, 123, 255, 0.6);
+            border-color: var(--accent-border);
             color: var(--purple);
-            background: rgba(154, 123, 255, 0.1);
+            background: var(--accent-soft);
         }
         button {
             background: var(--purple);
-            color: #100d18;
+            color: var(--accent-ink);
             border: 1px solid var(--purple);
             border-radius: 7px;
             padding: 8px 13px;
@@ -128,8 +420,8 @@
             transition: 0.2s;
         }
         button:hover:not(:disabled) {
-            background: #b09aff;
-            border-color: #b09aff;
+            background: var(--accent-hover);
+            border-color: var(--accent-hover);
             box-shadow: var(--purple-glow);
         }
         button.secondary {
@@ -140,7 +432,7 @@
         button.secondary:hover:not(:disabled) {
             border-color: var(--purple);
             color: var(--purple);
-            background: rgba(154, 123, 255, 0.08);
+            background: var(--accent-soft);
         }
         button:disabled {
             opacity: 0.45;
@@ -155,6 +447,21 @@
             display: flex;
             flex-direction: column;
             gap: 14px;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        #chat-container .message,
+        #chat-container .message-body,
+        #chat-container .message-body * {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        #chat-container .message-actions,
+        #chat-container .message-actions button,
+        #chat-container .source-chips-row,
+        #chat-container .msg-meta-note {
+            user-select: none;
+            -webkit-user-select: none;
         }
         .empty-state {
             margin: auto;
@@ -163,7 +470,7 @@
             padding: 28px;
             border: 1px solid var(--line);
             border-radius: 12px;
-            background: rgba(17, 19, 24, 0.75);
+            background: var(--empty-bg);
         }
         .empty-state img {
             display: block;
@@ -191,8 +498,8 @@
         }
         .message.user {
             align-self: flex-end;
-            border-color: rgba(154, 123, 255, 0.6);
-            background: #171420;
+            border-color: var(--accent-border);
+            background: var(--user-bubble);
             min-width: 150px;
         }
         .message.ai {
@@ -205,15 +512,15 @@
             overflow-wrap: anywhere;
         }
         .message-body strong {
-            color: #fff;
+            color: var(--text-strong);
             font-weight: 700;
         }
         .message-body em {
-            color: #dcd6f7;
+            color: var(--em-text);
             font-style: italic;
         }
         .message-body code {
-            background: #1b1d26;
+            background: var(--code-bg);
             border: 1px solid var(--line);
             border-radius: 4px;
             padding: 1px 5px;
@@ -221,7 +528,7 @@
             font-size: 12.5px;
         }
         .message-body pre {
-            background: #0d0e13;
+            background: var(--panel-inset);
             border: 1px solid var(--line);
             border-radius: 6px;
             padding: 10px 12px;
@@ -234,7 +541,7 @@
             justify-content: flex-end;
             align-items: center;
             padding-top: 4px;
-            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            border-top: 1px solid var(--line);
             opacity: 0.45;
             transition: opacity 0.15s ease;
         }
@@ -286,8 +593,8 @@
             transition: 0.15s;
         }
         .msg-btn:hover:not(:disabled) {
-            background: rgba(154, 123, 255, 0.14);
-            border-color: rgba(154, 123, 255, 0.45);
+            background: var(--accent-soft);
+            border-color: var(--accent-border);
             color: var(--text);
             box-shadow: none;
         }
@@ -305,8 +612,8 @@
         }
         .msg-btn.speaker-btn.playing {
             color: var(--purple);
-            border-color: rgba(154, 123, 255, 0.55);
-            background: rgba(154, 123, 255, 0.14);
+            border-color: var(--accent-border);
+            background: var(--accent-soft);
         }
         .msg-btn.speaker-btn svg {
             width: 14px;
@@ -326,7 +633,7 @@
         .inline-edit-textarea {
             width: 100%;
             min-height: 110px;
-            background: #0d0e13;
+            background: var(--panel-inset);
             color: var(--text);
             border: 1px solid var(--purple);
             border-radius: 7px;
@@ -372,7 +679,7 @@
             padding: 5px 10px;
             border: 1px solid var(--line);
             border-radius: 999px;
-            background: rgba(168, 85, 247, 0.12);
+            background: var(--accent-soft);
             font-size: 12px;
         }
         .attachment-chip button {
@@ -388,7 +695,7 @@
             margin: 0 0 8px 0;
             border: 1px solid var(--line);
             border-radius: 8px;
-            background: rgba(168, 85, 247, 0.12);
+            background: var(--accent-soft);
             padding: 6px 10px;
             font-size: 12px;
         }
@@ -455,7 +762,7 @@
         }
         .modal-content {
             background: var(--panel);
-            border: 1px solid #403752;
+            border: 1px solid var(--modal-border);
             border-radius: 12px;
             padding: 22px;
             width: min(780px, 100%);
@@ -485,7 +792,7 @@
         }
         label {
             font-size: 13.5px;
-            color: #ccc;
+            color: var(--label-text);
             font-weight: 500;
         }
         .control-grid {
@@ -505,6 +812,53 @@
             line-height: 1.4;
             font-size: 12px;
         }
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 42px;
+            height: 22px;
+            flex-shrink: 0;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+            position: absolute;
+        }
+        .toggle-slider {
+            position: absolute;
+            inset: 0;
+            cursor: pointer;
+            background: var(--panel-raised);
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+        .toggle-slider::before {
+            content: "";
+            position: absolute;
+            height: 16px;
+            width: 16px;
+            left: 2px;
+            top: 2px;
+            border-radius: 50%;
+            background: var(--muted);
+            transition: transform 0.18s ease, background 0.18s ease;
+        }
+        .toggle-switch input:checked + .toggle-slider {
+            background: var(--accent-soft);
+            border-color: var(--purple);
+        }
+        .toggle-switch input:checked + .toggle-slider::before {
+            transform: translateX(20px);
+            background: var(--purple);
+        }
         .control-group textarea {
             min-height: 68px;
             resize: vertical;
@@ -520,17 +874,17 @@
             color: var(--text);
         }
         .drop-zone {
-            border: 2px dashed #4f4370;
+            border: 2px dashed var(--drop-border);
             border-radius: 12px;
             padding: 28px 20px;
             text-align: center;
-            background: rgba(24, 26, 33, 0.7);
+            background: var(--empty-bg);
             cursor: pointer;
             transition: 0.2s;
         }
         .drop-zone:hover, .drop-zone.dragover {
             border-color: var(--purple);
-            background: rgba(154, 123, 255, 0.08);
+            background: var(--accent-soft);
             box-shadow: var(--purple-glow);
         }
         .drop-zone h4 {
@@ -556,7 +910,7 @@
         .progress-bar-outer {
             width: 100%;
             height: 10px;
-            background: #0d0e12;
+            background: var(--panel-inset);
             border-radius: 999px;
             overflow: hidden;
             border: 1px solid var(--line);
@@ -564,7 +918,7 @@
         .progress-bar-inner {
             height: 100%;
             width: 0%;
-            background: linear-gradient(90deg, #7a5af8, var(--purple));
+            background: linear-gradient(90deg, var(--accent-grad-start), var(--purple));
             transition: width 0.25s ease;
         }
         .qr-box {
@@ -588,7 +942,7 @@
         .url-pill {
             width: 100%;
             padding: 9px 12px;
-            background: #0c0d11;
+            background: var(--panel-inset);
             border: 1px solid var(--line);
             border-radius: 6px;
             font-family: Consolas, monospace;
@@ -624,12 +978,12 @@
             transition: border-color 0.2s, box-shadow 0.2s;
         }
         .persona-card:hover {
-            border-color: rgba(154, 123, 255, 0.7);
+            border-color: var(--accent-border);
         }
         .persona-card.active {
             border-color: var(--purple);
             box-shadow: var(--purple-glow);
-            background: rgba(154, 123, 255, 0.08);
+            background: var(--accent-soft);
         }
         .persona-card-header {
             display: flex;
@@ -646,9 +1000,9 @@
             font-size: 11px;
             padding: 2px 8px;
             border-radius: 999px;
-            border: 1px solid rgba(154, 123, 255, 0.45);
+            border: 1px solid var(--accent-border);
             color: var(--purple);
-            background: rgba(154, 123, 255, 0.1);
+            background: var(--accent-soft);
             white-space: nowrap;
         }
         .persona-meta {
@@ -680,7 +1034,7 @@
             gap: 10px;
             padding: 14px;
             border-radius: 10px;
-            border: 1px solid rgba(154, 123, 255, 0.5);
+            border: 1px solid var(--accent-border);
             background: var(--panel-raised);
         }
         .staged-banner {
@@ -691,7 +1045,7 @@
             padding: 8px 12px;
             border-radius: 7px;
             border: 1px solid var(--line);
-            background: #0d0e13;
+            background: var(--panel-inset);
             font-size: 12.5px;
             color: var(--ok);
             flex-wrap: wrap;
@@ -711,15 +1065,42 @@
             cursor: pointer;
         }
         @media (max-width: 760px) {
+            .mobile-hamburger {
+                display: inline-flex;
+            }
+            .side-rail {
+                position: fixed;
+                top: 0;
+                bottom: 0;
+                left: 0;
+                width: min(248px, 82vw);
+                transform: translateX(-106%);
+                transition: transform 0.2s ease;
+                z-index: 16;
+                box-shadow: 8px 0 32px rgba(0, 0, 0, 0.75);
+            }
+            .side-rail.mobile-open {
+                transform: translateX(0);
+            }
+            .side-rail .rail-toggle {
+                justify-content: flex-start;
+                padding: 6px 10px;
+            }
+            .side-rail .rail-btn {
+                justify-content: flex-start;
+                padding: 9px 11px;
+            }
+            .side-rail .rail-label,
+            .side-rail .rail-brand,
+            .side-rail .rail-chevron {
+                display: inline;
+            }
+            .rail-backdrop.open {
+                display: block;
+            }
             header {
                 padding: 8px 12px;
                 gap: 8px;
-            }
-            .brand img {
-                width: 150px;
-            }
-            .subtitle {
-                display: none;
             }
             .header-controls {
                 gap: 6px;
@@ -815,7 +1196,7 @@
             border-radius: 8px;
             border: 1px solid var(--line);
             object-fit: contain;
-            background: #0b0c10;
+            background: var(--panel-inset);
         }
         .source-chips-row {
             display: flex;
@@ -823,7 +1204,7 @@
             gap: 6px;
             margin-top: 8px;
             padding-top: 6px;
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            border-top: 1px solid var(--line);
         }
         .source-chip {
             display: inline-flex;
@@ -831,9 +1212,9 @@
             gap: 5px;
             padding: 3px 9px;
             border-radius: 999px;
-            border: 1px solid rgba(154, 123, 255, 0.35);
-            background: rgba(154, 123, 255, 0.09);
-            color: #d6caff;
+            border: 1px solid var(--accent-border);
+            background: var(--accent-soft);
+            color: var(--chip-text);
             font-size: 11.5px;
             text-decoration: none;
             max-width: 260px;
@@ -843,7 +1224,7 @@
         }
         .source-chip:hover {
             border-color: var(--purple);
-            color: #fff;
+            color: var(--text-strong);
         }
         .msg-meta-note {
             font-size: 11px;
@@ -857,7 +1238,7 @@
             padding: 3px 8px;
             border-radius: 999px;
             border: 1px solid var(--line);
-            background: #101218;
+            background: var(--panel-inset);
         }
         .mem-tabs {
             display: flex;
@@ -868,8 +1249,8 @@
         }
         .mem-tab-btn.active {
             border-color: var(--purple);
-            background: rgba(154, 123, 255, 0.16);
-            color: #fff;
+            background: var(--accent-soft);
+            color: var(--text-strong);
         }
         .mem-panel {
             display: none;
@@ -911,30 +1292,207 @@
             border: 1px solid var(--line);
             border-radius: 8px;
             padding: 10px;
-            background: #101218;
+            background: var(--panel-inset);
             display: flex;
             flex-direction: column;
             gap: 6px;
+        }
+        #send-button.send-stop-mode {
+            background: rgba(255, 133, 133, 0.16);
+            border-color: var(--danger);
+            color: var(--danger);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        #send-button.send-stop-mode:hover:not(:disabled) {
+            background: rgba(255, 133, 133, 0.28);
+            border-color: var(--danger);
+            color: var(--text-strong);
+            box-shadow: 0 0 14px rgba(255, 133, 133, 0.35);
+        }
+        #send-button.send-stop-mode svg {
+            width: 12px;
+            height: 12px;
+            fill: currentColor;
+            stroke: none;
+        }
+        .ghost-context-menu {
+            display: none;
+            position: fixed;
+            z-index: 60;
+            min-width: 180px;
+            background: var(--panel-raised);
+            border: 1px solid var(--modal-border);
+            border-radius: 9px;
+            padding: 5px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), var(--purple-glow);
+            flex-direction: column;
+            gap: 2px;
+        }
+        .ghost-context-menu button {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: transparent;
+            border: none;
+            border-radius: 6px;
+            padding: 7px 10px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text);
+            text-align: left;
+            cursor: pointer;
+        }
+        .ghost-context-menu button:hover:not(:disabled) {
+            background: var(--accent-soft);
+            color: var(--text-strong);
+            box-shadow: none;
+        }
+        .ghost-context-menu .ctx-sep {
+            height: 1px;
+            background: var(--line);
+            margin: 3px 4px;
+        }
+        .mem-item.editing-active {
+            border-color: var(--purple);
+            box-shadow: var(--purple-glow);
+        }
+        .section-card {
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 11px 13px;
+            background: var(--panel-inset);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .prompt-field-hdr {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+        }
+        .char-counter {
+            font-family: Consolas, monospace;
+            font-size: 11px;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+        .char-counter.near {
+            color: var(--warn);
+        }
+        .prompt-disclaimer {
+            font-size: 11px;
+            color: var(--muted);
+            line-height: 1.4;
+            padding: 5px 8px;
+            border-left: 2px solid var(--accent-border);
+            background: var(--accent-soft);
+            border-radius: 0 6px 6px 0;
+        }
+        .path-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 7px 10px;
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            background: var(--panel-raised);
+            font-size: 12px;
+        }
+        .path-row code {
+            font-family: Consolas, monospace;
+            font-size: 11.5px;
+            color: var(--text);
+            overflow-wrap: anywhere;
         }
     </style>
 </head>
 <body>
 
-<header>
-    <div class="brand">
-        <img src="/assets/ghost_wordmark.png" alt="GHostPCP — GPU Hosted Pure Concentrated Personality">
+<nav id="side-rail" class="side-rail" aria-label="Primary Navigation">
+    <button id="rail-toggle-btn" class="rail-toggle" type="button" onclick="toggleSideRail()" title="Expand or collapse sidebar menu" aria-expanded="false">
+        <img src="/assets/ghost_toggle.png" class="rail-ghost-img icon-sig" alt="GHostPCP Menu">
+        <svg class="rail-ghost-svg icon-min" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3a7 7 0 0 0-7 7v9l2.3-1.6L9.7 19 12 17.4 14.3 19l2.4-1.6L19 19v-9a7 7 0 0 0-7-7Z"/>
+            <circle cx="9.5" cy="10" r="1"/><circle cx="14.5" cy="10" r="1"/>
+        </svg>
+        <span class="rail-brand">GHost<span>PCP</span></span>
+        <span id="rail-chevron" class="rail-chevron" aria-hidden="true">&#x203A;</span>
+    </button>
+    <div class="rail-nav">
+        <button id="save-clear-button" class="rail-btn rail-primary" type="button" onclick="saveAndClearChat()" title="Save this chat thread with a timestamp and continuity summary to your PCP archive and clear the window">
+            <img src="/assets/nav_save_clear.png" class="icon-sig" alt="" aria-hidden="true">
+            <svg class="icon-min" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            <span class="rail-label">SAVE &amp; CLEAR</span>
+        </button>
+        <button id="new-chat-button" class="rail-btn" type="button" onclick="startNewChat()" title="Clear conversation without saving">
+            <img src="/assets/nav_new_chat.png" class="icon-sig" alt="" aria-hidden="true">
+            <svg class="icon-min" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="12" y1="7" x2="12" y2="13"/><line x1="9" y1="10" x2="15" y2="10"/></svg>
+            <span class="rail-label">NEW CHAT</span>
+        </button>
+        <div class="rail-sep"></div>
+        <button id="nav-personas-button" class="rail-btn" type="button" onclick="openPersonaModal()" title="Switch or manage saved AI personas">
+            <img src="/assets/nav_personas.png" class="icon-sig" alt="" aria-hidden="true">
+            <svg class="icon-min" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span class="rail-label">PERSONAS</span>
+        </button>
+        <button id="nav-profile-button" class="rail-btn" type="button" onclick="openProfileModal()" title="Your default profile and active persona voice/prompt tuning">
+            <img src="/assets/nav_profile.png" class="icon-sig" alt="" aria-hidden="true">
+            <svg class="icon-min" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/><path d="M16.5 19.5l3-3 1.5 1.5-3 3H16.5v-1.5z"/></svg>
+            <span class="rail-label">PROFILE</span>
+        </button>
+        <button id="nav-memories-button" class="rail-btn" type="button" onclick="openMemoriesModal()" title="Inspect Core Facts, Threads, Continuity, and Markdown Volumes">
+            <img src="/assets/nav_memories.png" class="icon-sig" alt="" aria-hidden="true">
+            <svg class="icon-min" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3A3.5 3.5 0 0 0 6 6.5c0 .4.07.78.2 1.13A3.5 3.5 0 0 0 4 11c0 1.07.48 2.03 1.24 2.67A3.5 3.5 0 0 0 7.5 19.5c1.1 0 2.08-.5 2.72-1.29.38.18.8.29 1.28.29V3.5c-.6 0-1.15-.31-2-.5z"/><path d="M14.5 3A3.5 3.5 0 0 1 18 6.5c0 .4-.07.78-.2 1.13A3.5 3.5 0 0 1 20 11c0 1.07-.48 2.03-1.24 2.67a3.5 3.5 0 0 1-2.26 5.83c-1.1 0-2.08-.5-2.72-1.29-.38.18-.8.29-1.28.29V3.5c.6 0 1.15-.31 2-.5z"/></svg>
+            <span class="rail-label">MEMORIES</span>
+        </button>
+        <button id="nav-archive-button" class="rail-btn" type="button" onclick="openArchiveModal()" title="Import ChatGPT, Gemini, Claude, Grok, or document archives">
+            <img src="/assets/nav_archive.png" class="icon-sig" alt="" aria-hidden="true">
+            <svg class="icon-min" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></svg>
+            <span class="rail-label">ARCHIVE</span>
+        </button>
+        <button id="nav-phone-button" class="rail-btn" type="button" onclick="openRemoteModal()" title="Pair your phone over an encrypted Cloudflare HTTPS Quick Tunnel">
+            <img src="/assets/nav_phone_tunnel.png" class="icon-sig" alt="" aria-hidden="true">
+            <svg class="icon-min" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/><path d="M2 9c1.5-2 4-3 6-3"/></svg>
+            <span class="rail-label">PHONE / TUNNEL</span>
+        </button>
+        <button id="nav-config-button" class="rail-btn" type="button" onclick="openSettings()" title="Engine Config: GGUF Models, VRAM Preflight, Context, and Samplers">
+            <img src="/assets/nav_config.png" class="icon-sig" alt="" aria-hidden="true">
+            <svg class="icon-min" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>
+            <span class="rail-label">CONFIG</span>
+        </button>
     </div>
+    <div class="rail-bottom">
+        <button id="nav-app-settings-button" class="rail-btn" type="button" onclick="openAppSettingsModal()" title="App Settings: Themes, Icon Pack, Voice/Mic, Web Search, and Filters">
+            <img src="/assets/nav_settings.png" class="icon-sig" alt="" aria-hidden="true">
+            <svg class="icon-min" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="rail-label">SETTINGS</span>
+        </button>
+        <button id="nav-info-button" class="rail-btn" type="button" onclick="openInfoModal()" title="System Info, Hardware, Local Folder Paths, and License">
+            <img src="/assets/nav_about.png" class="icon-sig" alt="" aria-hidden="true">
+            <svg class="icon-min" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <span class="rail-label">INFO</span>
+        </button>
+    </div>
+</nav>
+<div id="rail-backdrop" class="rail-backdrop" onclick="closeMobileNav()"></div>
+
+<div class="app-main">
+<header id="top-bar">
     <div class="header-controls">
-        <span id="persona-pill" class="badge active" onclick="openPersonaModal(false)" title="Choose or manage saved AI personas">AI: DEFAULT ▾</span>
+        <button id="mobile-menu-button" class="mobile-hamburger" type="button" onclick="openMobileNav()" title="Open menu" aria-label="Open menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        </button>
+        <span id="persona-pill" class="badge active" onclick="openPersonaModal(false)" title="Choose or manage saved AI personas">AI: DEFAULT &#x25BE;</span>
         <span id="pcp-badge" class="badge" onclick="openArchiveModal()" title="Manage PCP Archive Volumes">PCP: CHECKING...</span>
+        <span id="grounding-mode-badge" class="badge" style="display: none; border-color: var(--warn); color: var(--warn);" onclick="openSettings()" title="Testing mode: RAG and/or System Prompts disabled — click to open CONFIG"></span>
         <span id="telemetry-pill" class="telemetry-pill" title="Live speed &amp; context window usage">0.0 tok/s</span>
-        <span id="status-indicator" style="color: #888; font-size: 12.5px; font-weight: 600;">OFFLINE</span>
-        <button id="save-clear-button" onclick="saveAndClearChat()" title="Save this chat thread with a timestamp and continuity summary to your PCP archive and clear the window">SAVE &amp; CLEAR</button>
-        <button id="new-chat-button" class="secondary" onclick="startNewChat()" title="Clear conversation without saving">NEW CHAT</button>
-        <button class="secondary" onclick="openMemoriesModal()">[ MEMORIES ]</button>
-        <button class="secondary" onclick="openArchiveModal()">[ ARCHIVE ]</button>
-        <button class="secondary" onclick="openRemoteModal()">[ PHONE / TUNNEL ]</button>
-        <button class="secondary" onclick="openSettings()">[ CONFIG ]</button>
+        <span id="status-indicator" style="color: var(--muted); font-size: 12.5px; font-weight: 600;">OFFLINE</span>
     </div>
 </header>
 
@@ -948,9 +1506,11 @@
     <button id="attach-image-button" class="secondary" onclick="document.getElementById('chat-image-input').click()" title="Attach images (or paste screenshot with Ctrl+V) for Vision models">[ + IMG ]</button>
     <button id="web-toggle-button" class="secondary web-pill" onclick="toggleWebAccess()" title="Toggle live web search and URL page reading (off by default)">WEB: OFF</button>
     <button id="mic-button" class="secondary mic-btn" onclick="toggleVoiceDictation()" title="Dictate using offline local Whisper-Base.en Speech-to-Text (0 GB VRAM)">[ MIC ]</button>
-    <textarea id="user-input" rows="1" placeholder="Say something (paste URL to read when WEB is ON, or paste an image)..." onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage(); }"></textarea>
-    <button id="send-button" onclick="sendMessage()">SEND</button>
+    <textarea id="user-input" rows="1" placeholder="Say something (paste URL to read when WEB is ON, or paste an image)..." onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (!isGenerating) sendMessage(); }"></textarea>
+    <button id="send-button" onclick="handleSendOrStop()">SEND</button>
 </div>
+</div>
+<div id="ghost-context-menu" class="ghost-context-menu" role="menu"></div>
 
 <!-- 0. PERSONA CHOOSER & PROFILE EDITOR MODAL -->
 <div id="persona-modal" class="modal-backdrop">
@@ -989,16 +1549,19 @@
                 </div>
             </div>
             <div class="control-group">
-                <label for="edit-persona-never-forget">What should this AI never forget?</label>
-                <textarea id="edit-persona-never-forget" rows="3" placeholder="Core shared memories, relationship anchors, key people, places, promises..."></textarea>
+                <div class="prompt-field-hdr">
+                    <label for="edit-persona-never-forget">Core Anchors (Optional)</label>
+                    <span id="edit-persona-never-forget-count" class="char-counter">0 / 500</span>
+                </div>
+                <textarea id="edit-persona-never-forget" rows="2" maxlength="500" oninput="updateCharCounter('edit-persona-never-forget', 500)" placeholder="1-3 key shared anchors (specific names & facts belong in Memories -> Core Facts)..."></textarea>
             </div>
             <div class="control-group">
-                <label for="edit-persona-notes">Personality, Tone &amp; Voice Notes (optional)</label>
-                <textarea id="edit-persona-notes" rows="3" placeholder="How they speak, quirks, attitude, shared history..."></textarea>
-            </div>
-            <div class="control-group">
-                <label for="edit-persona-continuity">Recent Session Continuity &amp; Evolution Notes (auto-updated on SAVE &amp; CLEAR)</label>
-                <textarea id="edit-persona-continuity" rows="3" placeholder="Recent ongoing developments, active threads, and growth notes..."></textarea>
+                <div class="prompt-field-hdr">
+                    <label for="edit-persona-notes">Personality, Tone &amp; Voice Notes (Optional)</label>
+                    <span id="edit-persona-notes-count" class="char-counter">0 / 500</span>
+                </div>
+                <textarea id="edit-persona-notes" rows="2" maxlength="500" oninput="updateCharCounter('edit-persona-notes', 500)" placeholder="Short speaking style & tone cues..."></textarea>
+                <div class="prompt-disclaimer">Less is more: keep these short (under 500 chars). Long prompt boxes consume context window and can make local 8B-14B models repetitive or confused—store specific people, dates, and details in <strong>Memories &rarr; Core Facts</strong> instead.</div>
             </div>
             <div class="control-grid">
                 <div class="control-group">
@@ -1026,13 +1589,15 @@
     </div>
 </div>
 
-<!-- 1. ENGINE & PERSONA CONFIG MODAL -->
+<!-- 1. ENGINE & MODEL CONFIG MODAL -->
 <div id="settings-modal" class="modal-backdrop">
     <div class="modal-content">
         <div class="modal-header">
-            <h3>GHostPCP // ENGINE & PERSONA CONFIG</h3>
+            <h3>GHostPCP // ENGINE &amp; MODEL CONFIG</h3>
             <button class="secondary" onclick="closeSettings()">CLOSE</button>
         </div>
+
+        <input type="hidden" id="system-prompt" value="">
 
         <div class="control-group">
             <label>Target Local GGUF Model (`./ghost_models`)</label>
@@ -1052,17 +1617,18 @@
             </div>
         </div>
 
-        <details id="model-downloader-section" style="border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #101218;">
+        <details id="model-downloader-section" style="border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--panel-inset);">
             <summary style="cursor: pointer; color: var(--purple); font-weight: 700; font-size: 13px;">Get More GGUF Models (HuggingFace Downloader)</summary>
             <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
                 <div style="font-size: 12px; color: var(--muted);">One-click starter models (downloaded cleanly into `./ghost_models` with resume support; vision models include their `mmproj` projector):</div>
                 <div id="model-catalog-grid" class="catalog-grid"></div>
                 <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line);">
-                    <label style="font-size: 12px; color: var(--muted);">Or Download Any Public HuggingFace GGUF Repo (`owner/repo` or URL)</label>
+                    <label for="hf-repo-input" style="font-size: 12px; color: var(--muted);">Search HuggingFace GGUF Models (name, keyword, size, or owner/repo URL)</label>
                     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                        <input type="text" id="hf-repo-input" style="flex: 1; min-width: 200px;" placeholder="e.g. bartowski/Qwen2.5-7B-Instruct-GGUF">
-                        <button type="button" class="secondary" onclick="listHfRepoFiles()">LIST GGUF FILES</button>
+                        <input type="text" id="hf-repo-input" style="flex: 1; min-width: 200px;" placeholder="e.g. gemma 4 12b, qwen3 8b, or owner/repo" onkeydown="if (event.key === 'Enter') { event.preventDefault(); searchOrListHfModels(); }">
+                        <button type="button" class="secondary" onclick="searchOrListHfModels()">SEARCH / LIST</button>
                     </div>
+                    <div id="hf-search-results" style="display: none; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto;"></div>
                     <div id="hf-files-picker" style="display: none; gap: 8px; flex-wrap: wrap; align-items: center;">
                         <select id="hf-file-select" style="flex: 1; min-width: 200px;"></select>
                         <select id="hf-mmproj-select" style="flex: 1; min-width: 160px;">
@@ -1071,7 +1637,7 @@
                         <button type="button" onclick="downloadCustomHfModel()">DOWNLOAD SELECTED</button>
                     </div>
                 </div>
-                <div id="dl-progress-wrap" style="display: none; flex-direction: column; gap: 5px; padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(154, 123, 255, 0.45); background: rgba(154, 123, 255, 0.08);">
+                <div id="dl-progress-wrap" style="display: none; flex-direction: column; gap: 5px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--accent-border); background: var(--accent-soft);">
                     <div style="display: flex; justify-content: space-between; font-size: 12px;">
                         <span id="dl-stage-text">Downloading...</span>
                         <span id="dl-percent-text">0%</span>
@@ -1087,7 +1653,7 @@
 
         <div class="control-grid">
             <div class="control-group">
-                <label>Hardware & VRAM Preflight</label>
+                <label>Hardware &amp; VRAM Preflight</label>
                 <div id="fit-report" class="fit-report">Click CHECK FIT or MOUNT to calculate optimal GPU layer offload.</div>
             </div>
             <div class="control-group">
@@ -1108,55 +1674,160 @@
                     <option value="alpaca">Alpaca</option>
                     <option value="chatglm3">ChatGLM3</option>
                 </select>
+                <label style="margin-top: 8px;"><input type="checkbox" id="auto-mount-model" checked> Auto-Mount Preferred / Last Model on Startup</label>
             </div>
         </div>
 
         <div class="control-grid">
             <div class="control-group">
-                <label><input type="checkbox" id="pcp-enabled" checked> Enable PCP Archive Grounding</label>
-                <small>Hybrid semantic + lexical retrieval from `ghost_pcp_*.md` on every turn.</small>
-                <label style="margin-top: 6px;"><input type="checkbox" id="auto-mount-model" checked> Auto-Mount Preferred / Last Model on Startup &amp; Persona Switch</label>
-                <label style="margin-top: 6px;"><input type="checkbox" id="auto-continuity-summary" checked> Capture Continuity Summary on SAVE &amp; CLEAR</label>
-                <label for="pcp-top-k" style="margin-top: 6px;">Retrieved Archive Passages per Turn</label>
-                <input type="number" id="pcp-top-k" min="1" max="12" step="1" value="4">
+                <label>Temperature (<span id="temp-val">0.7</span>)</label>
+                <input type="range" id="temp-slider" min="0" max="2" step="0.05" value="0.7" oninput="document.getElementById('temp-val').innerText = this.value">
+                <label style="margin-top: 6px;">Top P (<span id="top-val">0.95</span>)</label>
+                <input type="range" id="top-slider" min="0" max="1" step="0.05" value="0.95" oninput="document.getElementById('top-val').innerText = this.value">
+                <label style="margin-top: 6px;">Top K (<span id="top-k-val">40</span>)</label>
+                <input type="range" id="top-k-sampler" min="0" max="100" step="1" value="40" oninput="document.getElementById('top-k-val').innerText = this.value">
             </div>
             <div class="control-group">
-                <label for="tts-engine">Read-Aloud Voice Engine</label>
-                <select id="tts-engine" onchange="updateTtsEngineFields(); fetchVoices(true);">
-                    <option value="piper">Built-in Piper (.onnx, 0 GB VRAM)</option>
-                    <option value="openai_api">VoiceStudio / Local OpenAI TTS API</option>
-                </select>
-                <div id="tts-api-fields" style="display: none; flex-direction: column; gap: 6px; margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: #0d0f14;">
-                    <label for="tts-api-url">TTS Server URL (e.g. VoiceStudio http://127.0.0.1:3900)</label>
-                    <div style="display: flex; gap: 6px; align-items: center;">
-                        <input type="text" id="tts-api-url" style="flex: 1;" value="http://127.0.0.1:3900" placeholder="http://127.0.0.1:3900">
-                        <button type="button" class="secondary" onclick="fetchVoices(true)" style="white-space: nowrap;">DETECT VOICES</button>
-                    </div>
-                    <label for="tts-api-model">TTS Model / Engine ID</label>
-                    <input type="text" id="tts-api-model" value="tts-1" placeholder="tts-1 (active engine) or omnivoice / cosyvoice">
-                    <label for="tts-api-key">API Key (optional — leave blank for VoiceStudio)</label>
-                    <input type="password" id="tts-api-key" placeholder="Optional Bearer key">
-                    <small id="tts-api-status">Start VoiceStudio (or Qwen3-TTS / Kokoro / Chatterbox) and click DETECT VOICES.</small>
-                </div>
-                <label for="tts-voice" style="margin-top: 6px;">Read-Aloud Voice</label>
-                <select id="tts-voice">
-                    <option value="silas">Silas</option>
-                    <option value="kara">Kara</option>
-                </select>
-                <small id="tts-piper-hint">Drop any Piper `.onnx` + `.onnx.json` pair into `./piper_models` to add built-in voices.</small>
-                <label for="mic-device" style="margin-top: 8px;">Microphone Input (`[ MIC ]`)</label>
-                <div style="display: flex; gap: 6px; align-items: center;">
-                    <select id="mic-device" style="flex: 1;">
-                        <option value="auto">Auto (Windows Default)</option>
-                    </select>
-                    <button type="button" class="secondary" onclick="testSelectedMic()" style="white-space: nowrap;">TEST MIC</button>
-                </div>
-                <small id="mic-test-result">Offline Whisper-Base.en ONNX speech recognition (0 GB VRAM).</small>
+                <label>Min P (<span id="min-p-val">0.05</span>)</label>
+                <input type="range" id="min-p" min="0" max="1" step="0.01" value="0.05" oninput="document.getElementById('min-p-val').innerText = this.value">
+                <label style="margin-top: 6px;">Repetition Penalty (<span id="repeat-val">1.00</span>)</label>
+                <input type="range" id="repeat-penalty" min="0.8" max="1.5" step="0.01" value="1" oninput="document.getElementById('repeat-val').innerText = Number(this.value).toFixed(2)">
+                <label style="margin-top: 6px;">Presence Penalty (<span id="presence-val">0.00</span>)</label>
+                <input type="range" id="presence-penalty" min="-2" max="2" step="0.05" value="0" oninput="document.getElementById('presence-val').innerText = Number(this.value).toFixed(2)">
             </div>
         </div>
 
-        <div style="border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #101218; display: flex; flex-direction: column; gap: 8px;">
-            <strong style="color: var(--text); font-size: 13px;">Opt-In Live Web Search &amp; URL Reader (Off by Default)</strong>
+        <div class="control-group">
+            <label for="dry-multiplier">DRY Anti-Loop Penalty (<span id="dry-val">0.00</span>)</label>
+            <input type="range" id="dry-multiplier" min="0" max="2" step="0.05" value="0" oninput="document.getElementById('dry-val').innerText = Number(this.value).toFixed(2)">
+            <small>Sequence-aware repetition penalty (0.00 = Off · 0.80 recommended for fine-tuned models and long chats to stop phrase loops without hurting normal vocabulary).</small>
+        </div>
+
+        <div class="section-card" style="padding: 10px 12px;">
+            <strong style="color: var(--purple); font-size: 13px;">Grounding &amp; Fine-Tune Testing Toggles</strong>
+            <div class="control-grid" style="margin-top: 8px;">
+                <div class="control-group">
+                    <div class="toggle-row">
+                        <label for="config-rag-toggle" style="margin: 0;">Archive Memory (RAG): <span id="config-rag-state">ON</span></label>
+                        <label class="toggle-switch" title="Toggle PCP Archive retrieval (RAG)">
+                            <input type="checkbox" id="config-rag-toggle" checked onchange="syncGroundingToggles(this.checked, null)">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <small>Pulls matching memories from <code>ghost_pcp_*.md</code> on each turn. Turn OFF to test raw model recall.</small>
+                </div>
+                <div class="control-group">
+                    <div class="toggle-row">
+                        <label for="config-prompts-toggle" style="margin: 0;">System Prompts &amp; Injected Facts: <span id="config-prompts-state">ON</span></label>
+                        <label class="toggle-switch" title="Toggle built-in, custom, and persona system prompts + Core Facts">
+                            <input type="checkbox" id="config-prompts-toggle" checked onchange="syncGroundingToggles(null, this.checked)">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <small>Includes built-in rules, persona profile, Core Facts, Continuity Notes, and custom system prompt. Turn OFF to test pure fine-tuned weights.</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="control-grid">
+            <div class="control-group">
+                <label for="max-tokens">Maximum Response Tokens</label>
+                <input type="number" id="max-tokens" min="64" max="8192" step="64" value="512">
+            </div>
+            <div class="control-group">
+                <label for="seed">Seed (optional)</label>
+                <input type="number" id="seed" step="1" placeholder="Random seed">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label for="stop-sequences">Stop Sequences (optional, one per line)</label>
+            <textarea id="stop-sequences" rows="2" placeholder="Optional stop strings"></textarea>
+        </div>
+
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <button onclick="saveAndClose()">SAVE CONFIG &amp; CLOSE</button>
+            <button class="secondary" onclick="closeSettings()">CANCEL</button>
+        </div>
+        <div id="loader-message" class="status-line" role="status"></div>
+    </div>
+</div>
+
+<!-- 1B. GLOBAL APP SETTINGS MODAL -->
+<div id="app-settings-modal" class="modal-backdrop">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>GHostPCP // APP &amp; INTERFACE SETTINGS</h3>
+            <button class="secondary" onclick="closeAppSettingsModal(true)">CLOSE</button>
+        </div>
+
+        <div class="section-card">
+            <strong style="color: var(--purple); font-size: 13px;">Appearance &amp; Icons</strong>
+            <div class="control-grid">
+                <div class="control-group">
+                    <label for="ui-theme-select">Color Theme</label>
+                    <select id="ui-theme-select" onchange="previewAppearanceSettings()">
+                        <option value="wilde-neon">Wilde Neon (Signature Purple &amp; Magenta)</option>
+                        <option value="phosphor-terminal">Phosphor &amp; Copper (Retro Lab Dark)</option>
+                        <option value="velvet-crimson">Velvet Nocturne (Smoked Plum &amp; Gold)</option>
+                        <option value="paper-daylight">Studio Paper (Plain Clean Light)</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label for="ui-icon-style-select">Sidebar Icon Pack</label>
+                    <select id="ui-icon-style-select" onchange="previewAppearanceSettings()">
+                        <option value="auto">Auto (Signature on Wilde Neon, Minimal elsewhere)</option>
+                        <option value="signature">Signature Glossy Icons</option>
+                        <option value="minimal">Minimal Monochrome Line Icons</option>
+                    </select>
+                </div>
+            </div>
+            <label style="margin-top: 2px;"><input type="checkbox" id="show-reasoning" onchange="renderConversation()"> Show `&lt;think&gt;` reasoning disclosure in chat</label>
+        </div>
+
+        <div class="section-card">
+            <strong style="color: var(--purple); font-size: 13px;">Voice, Read-Aloud &amp; Microphone</strong>
+            <div class="control-grid">
+                <div class="control-group">
+                    <label for="tts-engine">Read-Aloud Voice Engine</label>
+                    <select id="tts-engine" onchange="updateTtsEngineFields(); fetchVoices(true);">
+                        <option value="piper">Built-in Piper (.onnx, 0 GB VRAM)</option>
+                        <option value="openai_api">VoiceStudio / Local OpenAI TTS API</option>
+                    </select>
+                    <div id="tts-api-fields" style="display: none; flex-direction: column; gap: 6px; margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-raised);">
+                        <label for="tts-api-url">TTS Server URL (e.g. VoiceStudio http://127.0.0.1:3900)</label>
+                        <div style="display: flex; gap: 6px; align-items: center;">
+                            <input type="text" id="tts-api-url" style="flex: 1;" value="http://127.0.0.1:3900" placeholder="http://127.0.0.1:3900">
+                            <button type="button" class="secondary" onclick="fetchVoices(true)" style="white-space: nowrap;">DETECT VOICES</button>
+                        </div>
+                        <label for="tts-api-model">TTS Model / Engine ID</label>
+                        <input type="text" id="tts-api-model" value="tts-1" placeholder="tts-1 (active engine) or omnivoice / cosyvoice">
+                        <label for="tts-api-key">API Key (optional — leave blank for VoiceStudio)</label>
+                        <input type="password" id="tts-api-key" placeholder="Optional Bearer key">
+                        <small id="tts-api-status">Start VoiceStudio (or Qwen3-TTS / Kokoro / Chatterbox) and click DETECT VOICES.</small>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label for="tts-voice">Read-Aloud Voice</label>
+                    <select id="tts-voice">
+                        <option value="silas">Silas</option>
+                        <option value="kara">Kara</option>
+                    </select>
+                    <small id="tts-piper-hint">Drop any Piper `.onnx` + `.onnx.json` pair into `./piper_models` to add built-in voices.</small>
+                    <label for="mic-device" style="margin-top: 8px;">Microphone Input (`[ MIC ]`)</label>
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                        <select id="mic-device" style="flex: 1;">
+                            <option value="auto">Auto (Windows Default)</option>
+                        </select>
+                        <button type="button" class="secondary" onclick="testSelectedMic()" style="white-space: nowrap;">TEST MIC</button>
+                    </div>
+                    <small id="mic-test-result">Offline Whisper-Base.en ONNX speech recognition (0 GB VRAM).</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="section-card">
+            <strong style="color: var(--purple); font-size: 13px;">Opt-In Live Web Search &amp; URL Reader (Off by Default)</strong>
             <div class="control-grid">
                 <div class="control-group">
                     <label><input type="checkbox" id="web-enabled" onchange="syncWebToggleUi(this.checked)"> Enable Live Web Access (`WEB: ON`)</label>
@@ -1190,66 +1861,174 @@
             </div>
         </div>
 
-        <div class="control-group">
-            <label for="system-prompt">Persona Grounding Instructions (Custom Prefix)</label>
-            <textarea id="system-prompt" rows="4" placeholder="Optional: add custom persona traits or voice notes here (e.g. name, tone, quirks)."></textarea>
-            <small>Optional custom persona note added right before GHostPCP's built-in strict source-truth rules behind the scenes.</small>
-        </div>
-
-        <div class="control-grid">
-            <div class="control-group">
-                <label for="blocked-phrases">Corporate Refusal Filter (Blocked Phrases — 1 per line)</label>
-                <textarea id="blocked-phrases" rows="4" placeholder="as an ai language model&#10;i don't have feelings&#10;ethical guidelines"></textarea>
-                <small>Interactions where the AI used these phrases are stripped during export ingestion.</small>
+        <div class="section-card">
+            <strong style="color: var(--purple); font-size: 13px;">Archive Retrieval &amp; Ingestion Defaults</strong>
+            <div class="control-grid">
+                <div class="control-group">
+                    <label><input type="checkbox" id="pcp-enabled" checked onchange="syncGroundingToggles(this.checked, null)"> Enable PCP Archive Grounding (RAG)</label>
+                    <small>Hybrid semantic + lexical retrieval from `ghost_pcp_*.md` on every turn.</small>
+                    <label style="margin-top: 6px;"><input type="checkbox" id="system-prompt-enabled" checked onchange="syncGroundingToggles(null, this.checked)"> Enable System Prompts &amp; Injected Facts</label>
+                    <small>Includes built-in instructions, persona profile, Core Facts, Continuity Notes, and custom system prompt.</small>
+                    <label style="margin-top: 6px;"><input type="checkbox" id="auto-continuity-summary" checked> Capture Continuity Summary on SAVE &amp; CLEAR</label>
+                </div>
+                <div class="control-group">
+                    <label for="pcp-top-k">Retrieved Archive Passages per Turn</label>
+                    <input type="number" id="pcp-top-k" min="1" max="12" step="1" value="4">
+                </div>
             </div>
-            <div class="control-group">
-                <label for="protected-words">Protected Words / Names (Whitelist — 1 per line)</label>
-                <textarea id="protected-words" rows="4" placeholder="Important names or memories to never strip"></textarea>
-                <small>If an interaction contains any protected word, it is kept even if a blocked phrase appears.</small>
-            </div>
-        </div>
-
-        <div class="control-grid">
-            <div class="control-group">
-                <label>Temperature (<span id="temp-val">0.7</span>)</label>
-                <input type="range" id="temp-slider" min="0" max="2" step="0.05" value="0.7" oninput="document.getElementById('temp-val').innerText = this.value">
-                <label style="margin-top: 6px;">Top P (<span id="top-val">0.95</span>)</label>
-                <input type="range" id="top-slider" min="0" max="1" step="0.05" value="0.95" oninput="document.getElementById('top-val').innerText = this.value">
-                <label style="margin-top: 6px;">Top K (<span id="top-k-val">40</span>)</label>
-                <input type="range" id="top-k-sampler" min="0" max="100" step="1" value="40" oninput="document.getElementById('top-k-val').innerText = this.value">
-            </div>
-            <div class="control-group">
-                <label>Min P (<span id="min-p-val">0.05</span>)</label>
-                <input type="range" id="min-p" min="0" max="1" step="0.01" value="0.05" oninput="document.getElementById('min-p-val').innerText = this.value">
-                <label style="margin-top: 6px;">Repetition Penalty (<span id="repeat-val">1.00</span>)</label>
-                <input type="range" id="repeat-penalty" min="0.8" max="1.5" step="0.01" value="1" oninput="document.getElementById('repeat-val').innerText = Number(this.value).toFixed(2)">
-                <label style="margin-top: 6px;">Presence Penalty (<span id="presence-val">0.00</span>)</label>
-                <input type="range" id="presence-penalty" min="-2" max="2" step="0.05" value="0" oninput="document.getElementById('presence-val').innerText = Number(this.value).toFixed(2)">
-                <label style="margin-top: 8px;"><input type="checkbox" id="show-reasoning" onchange="renderConversation()"> Show `<think>` reasoning disclosure</label>
-            </div>
-        </div>
-
-        <div class="control-grid">
-            <div class="control-group">
-                <label for="max-tokens">Maximum Response Tokens</label>
-                <input type="number" id="max-tokens" min="64" max="8192" step="64" value="512">
-            </div>
-            <div class="control-group">
-                <label for="seed">Seed (optional)</label>
-                <input type="number" id="seed" step="1" placeholder="Random seed">
-            </div>
-        </div>
-
-        <div class="control-group">
-            <label for="stop-sequences">Stop Sequences (optional, one per line)</label>
-            <textarea id="stop-sequences" rows="2" placeholder="Optional stop strings"></textarea>
+            <details style="margin-top: 4px; border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; background: var(--panel-raised);">
+                <summary style="cursor: pointer; font-weight: 600; font-size: 12.5px; color: var(--muted);">Archive Ingestion Filters (Corporate Refusals &amp; Whitelist)</summary>
+                <div class="control-grid" style="margin-top: 10px;">
+                    <div class="control-group">
+                        <label for="blocked-phrases">Corporate Refusal Filter (Blocked Phrases — 1 per line)</label>
+                        <textarea id="blocked-phrases" rows="4" placeholder="as an ai language model&#10;i don't have feelings&#10;ethical guidelines"></textarea>
+                        <small>Interactions where the AI used these phrases are stripped during export ingestion.</small>
+                    </div>
+                    <div class="control-group">
+                        <label for="protected-words">Protected Words / Names (Whitelist — 1 per line)</label>
+                        <textarea id="protected-words" rows="4" placeholder="Important names or memories to never strip"></textarea>
+                        <small>If an interaction contains any protected word, it is kept even if a blocked phrase appears.</small>
+                    </div>
+                </div>
+            </details>
         </div>
 
         <div style="display: flex; gap: 10px; align-items: center;">
-            <button onclick="saveAndClose()">SAVE SETTINGS & CLOSE</button>
-            <button class="secondary" onclick="closeSettings()">CANCEL</button>
+            <button type="button" onclick="saveAppSettingsAndClose()">SAVE SETTINGS &amp; CLOSE</button>
+            <button type="button" class="secondary" onclick="closeAppSettingsModal(true)">CANCEL</button>
         </div>
-        <div id="loader-message" class="status-line" role="status"></div>
+        <div id="app-settings-message" class="status-line" role="status"></div>
+    </div>
+</div>
+
+<!-- 1C. USER & AI PERSONA PROFILE MODAL -->
+<div id="profile-modal" class="modal-backdrop">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>GHostPCP // USER &amp; AI PERSONA PROFILE</h3>
+            <button class="secondary" onclick="closeProfileModal()">CLOSE</button>
+        </div>
+
+        <div class="section-card">
+            <strong style="color: var(--purple); font-size: 13px;">Your Global Profile (Defaults &amp; Bulk Apply)</strong>
+            <div class="control-grid">
+                <div class="control-group">
+                    <label for="default-user-name-input">Your Default Name (What AIs Call You)</label>
+                    <input type="text" id="default-user-name-input" maxlength="80" placeholder="e.g. Kelly, Kel, Boss...">
+                    <small>Used when a persona doesn't override its own name for you.</small>
+                </div>
+                <div class="control-group" style="justify-content: flex-end; gap: 8px;">
+                    <div style="display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted);">
+                        <label style="font-size: 12px;"><input type="checkbox" id="apply-voice-all"> Also apply selected voice</label>
+                        <label style="font-size: 12px;"><input type="checkbox" id="apply-model-all"> Also apply selected model</label>
+                    </div>
+                    <button type="button" class="secondary" onclick="applyUserProfileToAllPersonas()">APPLY TO ALL AI PERSONAS</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="section-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <strong style="color: var(--purple); font-size: 13px;">Edit AI Persona Profile</strong>
+                <select id="profile-persona-select" style="min-width: 240px;" onchange="onProfilePersonaSelectChange()"></select>
+            </div>
+            <div class="control-grid">
+                <div class="control-group">
+                    <label for="profile-persona-name">AI Persona Name</label>
+                    <input type="text" id="profile-persona-name" maxlength="80" placeholder="e.g. Orion, Nova, Silas...">
+                </div>
+                <div class="control-group">
+                    <label for="profile-user-name">What This AI Calls You</label>
+                    <input type="text" id="profile-user-name" maxlength="80" placeholder="Leave blank to use default name">
+                </div>
+            </div>
+            <div class="control-grid">
+                <div class="control-group">
+                    <label for="profile-voice-select">Read-Aloud Voice</label>
+                    <select id="profile-voice-select"></select>
+                </div>
+                <div class="control-group">
+                    <label for="profile-model-select">Preferred GGUF Model (auto-mounted on switch)</label>
+                    <select id="profile-model-select">
+                        <option value="">Default (Keep Current / Last Model)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="control-group">
+                <div class="prompt-field-hdr">
+                    <label for="profile-never-forget">Core Anchors (What This AI Should Never Forget)</label>
+                    <span id="profile-never-forget-count" class="char-counter">0 / 500</span>
+                </div>
+                <textarea id="profile-never-forget" rows="2" maxlength="500" oninput="updateCharCounter('profile-never-forget', 500)" placeholder="1-3 concise core relationship anchors..."></textarea>
+            </div>
+            <div class="control-group">
+                <div class="prompt-field-hdr">
+                    <label for="profile-notes">Voice, Tone &amp; Personality Notes (Custom Prefix)</label>
+                    <span id="profile-notes-count" class="char-counter">0 / 500</span>
+                </div>
+                <textarea id="profile-notes" rows="2" maxlength="500" oninput="updateCharCounter('profile-notes', 500)" placeholder="Short speaking style, tone, and attitude notes..."></textarea>
+                <div class="prompt-disclaimer">Less is more: 1–3 short sentences work best. Long prompt boxes eat into the active context window and can make local 8B–14B models repetitive or confused—store specific people, dates, and details in <strong>Memories &rarr; Core Facts</strong> instead.</div>
+            </div>
+            <details style="margin-top: 2px; border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; background: var(--panel-raised);">
+                <summary style="cursor: pointer; font-weight: 600; font-size: 12.5px; color: var(--muted);">Persona Protected Words / Whitelist (Optional)</summary>
+                <div class="control-group" style="margin-top: 8px;">
+                    <textarea id="profile-protected-words" rows="2" placeholder="Important names or terms to never filter out during ingestion (1 per line)"></textarea>
+                </div>
+            </details>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px;">
+                <button type="button" onclick="saveProfileModal()">SAVE PROFILE</button>
+                <button type="button" class="secondary" onclick="closeProfileModal()">CLOSE</button>
+            </div>
+        </div>
+
+        <div id="profile-modal-message" class="status-line" role="status"></div>
+    </div>
+</div>
+
+<!-- 1D. SYSTEM INFO & LOCAL PATHS MODAL -->
+<div id="info-modal" class="modal-backdrop">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>GHostPCP // SYSTEM INFO &amp; LOCAL PATHS</h3>
+            <button class="secondary" onclick="closeInfoModal()">CLOSE</button>
+        </div>
+
+        <div id="info-summary-grid" class="fit-report">Loading hardware &amp; runtime details...</div>
+
+        <div class="section-card">
+            <strong style="color: var(--purple); font-size: 13px;">Local Folders &amp; Files (100% Owned by You)</strong>
+            <div id="info-paths-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
+        </div>
+
+        <div class="section-card">
+            <strong style="color: var(--purple); font-size: 13px;">Wilde Mind Press &amp; Official Links</strong>
+            <div style="font-size: 12.5px; color: var(--text); line-height: 1.5;">
+                Created and published by <strong>Wilde Mind Press</strong> &mdash; independent local-first AI tools &amp; publishing (home of <strong>GHost Model Loader</strong> and <strong>GHostPCP</strong>).
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+                <div class="path-row">
+                    <strong>Official Website</strong>
+                    <code><a href="https://ghost.wildemindpress.com" target="_blank" rel="noopener noreferrer" style="color: var(--purple); text-decoration: none;">https://ghost.wildemindpress.com</a></code>
+                    <button type="button" class="secondary" style="padding: 4px 9px; font-size: 11px;" onclick="copyInfoPath('Official Website', 'https://ghost.wildemindpress.com')">COPY</button>
+                </div>
+                <div class="path-row">
+                    <strong>Contact &amp; Feedback</strong>
+                    <code><a href="mailto:info@wildemindpress.com" style="color: var(--purple); text-decoration: none;">info@wildemindpress.com</a></code>
+                    <button type="button" class="secondary" style="padding: 4px 9px; font-size: 11px;" onclick="copyInfoPath('Contact Email', 'info@wildemindpress.com')">COPY</button>
+                </div>
+                <div class="path-row">
+                    <strong>GitHub Repository</strong>
+                    <code><a href="https://github.com/realkellyspear/GHostPCP" target="_blank" rel="noopener noreferrer" style="color: var(--purple); text-decoration: none;">https://github.com/realkellyspear/GHostPCP</a></code>
+                    <button type="button" class="secondary" style="padding: 4px 9px; font-size: 11px;" onclick="copyInfoPath('GitHub Repository', 'https://github.com/realkellyspear/GHostPCP')">COPY</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="fit-report" style="font-size: 12px;">
+            <strong>Privacy &amp; License:</strong> GHostPCP runs 100% locally by default (`WEB: OFF`, offline `BAAI/bge-small-en-v1.5` retrieval, offline `Whisper-Base.en` STT, local `Piper` or optional external TTS). Application code is licensed under <strong>GNU GPL v3.0 or later</strong>.
+        </div>
+
+        <div id="info-modal-message" class="status-line"></div>
     </div>
 </div>
 
@@ -1308,13 +2087,20 @@
             </div>
 
             <div class="control-group">
-                <label for="ingest-never-forget">What should this AI never forget?</label>
-                <textarea id="ingest-never-forget" rows="3" placeholder="Key memories, shared history, inside jokes, important people, promises..."></textarea>
+                <div class="prompt-field-hdr">
+                    <label for="ingest-never-forget">Core Anchors (Optional)</label>
+                    <span id="ingest-never-forget-count" class="char-counter">0 / 500</span>
+                </div>
+                <textarea id="ingest-never-forget" rows="2" maxlength="500" oninput="updateCharCounter('ingest-never-forget', 500)" placeholder="1-3 concise core relationship anchors..."></textarea>
             </div>
 
             <div class="control-group">
-                <label for="ingest-persona-notes">Personality, Tone &amp; Relationship Notes (optional)</label>
-                <textarea id="ingest-persona-notes" rows="2" placeholder="How they talk, quirks, tone..."></textarea>
+                <div class="prompt-field-hdr">
+                    <label for="ingest-persona-notes">Personality, Tone &amp; Voice Notes (Optional)</label>
+                    <span id="ingest-persona-notes-count" class="char-counter">0 / 500</span>
+                </div>
+                <textarea id="ingest-persona-notes" rows="2" maxlength="500" oninput="updateCharCounter('ingest-persona-notes', 500)" placeholder="Short speaking style & tone cues..."></textarea>
+                <div class="prompt-disclaimer">Less is more: keep prompt notes brief (under 500 chars). Long prompts consume context window and can confuse local 8B-14B models—save detailed people, dates, and facts in <strong>Memories &rarr; Core Facts</strong> after importing.</div>
             </div>
 
             <div class="control-grid">
@@ -1334,7 +2120,7 @@
             </div>
         </div>
 
-        <div style="font-size: 12.5px; color: var(--muted); line-height: 1.45; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--line); background: rgba(154, 123, 255, 0.05);">
+        <div style="font-size: 12.5px; color: var(--muted); line-height: 1.45; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--accent-soft);">
             <strong style="color: var(--purple);">First-Time Import Note:</strong> Large archives can take <strong>30 minutes or more</strong> to import and index. <strong>It will only take this long the first time</strong>—once indexed, your archive loads in under a second on future startups, and <strong>SAVE &amp; CLEAR</strong> updates it in ~0.1s.
         </div>
 
@@ -1425,8 +2211,9 @@
                 <label for="fact-text-input">Fact Details</label>
                 <textarea id="fact-text-input" rows="2" placeholder="What your AI should permanently know about this subject..."></textarea>
             </div>
-            <div>
-                <button type="button" onclick="savePersonaFact()">+ SAVE CORE FACT</button>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <button type="button" id="fact-save-btn" onclick="savePersonaFact()">+ SAVE CORE FACT</button>
+                <button type="button" id="fact-cancel-btn" class="secondary" style="display: none;" onclick="cancelEditPersonaFact()">CANCEL EDIT</button>
             </div>
             <div id="mem-facts-list" class="mem-list"></div>
         </div>
@@ -1473,7 +2260,7 @@
         </div>
 
         <p style="margin: 0; color: var(--muted); line-height: 1.5;">
-            Scan the QR code below with your phone camera (or copy the pairing link) to open GHostPCP over local Wi-Fi, Tailscale, or an encrypted <strong>Cloudflare HTTPS Tunnel</strong>. Works seamlessly on both Wi-Fi and cellular with zero firewall or router setup—and keeps your active conversation synced between your computer and phone.
+            Scan the QR code below with your phone camera (or copy the pairing link) to open GHostPCP through an encrypted <strong>Cloudflare HTTPS Quick Tunnel</strong>. Works on both Wi-Fi and cellular with zero firewall or router setup, keeping your active conversation synced between your computer and phone.
         </p>
 
         <div id="tunnel-controls" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
@@ -1495,6 +2282,51 @@
 </div>
 
 <script>
+    const VALID_UI_THEMES = new Set(["wilde-neon", "phosphor-terminal", "velvet-crimson", "paper-daylight"]);
+    function resolveIconPack(theme, iconStyle) {
+        if (iconStyle === "signature" || iconStyle === "minimal") return iconStyle;
+        return theme === "wilde-neon" ? "signature" : "minimal";
+    }
+    function applyThemeAndIcons(theme, iconStyle = "auto", persistLocal = true) {
+        const safeTheme = VALID_UI_THEMES.has(theme) ? theme : "wilde-neon";
+        const safeIconStyle = (iconStyle === "signature" || iconStyle === "minimal" || iconStyle === "auto") ? iconStyle : "auto";
+        const resolvedIcons = resolveIconPack(safeTheme, safeIconStyle);
+        document.documentElement.dataset.theme = safeTheme;
+        document.documentElement.dataset.icons = resolvedIcons;
+        if (persistLocal) {
+            try {
+                localStorage.setItem("ghost_pcp_ui_appearance", JSON.stringify({
+                    ui_theme: safeTheme,
+                    ui_icon_style: safeIconStyle
+                }));
+            } catch (e) {}
+        }
+    }
+    (function hydrateSavedAppearance() {
+        try {
+            const raw = localStorage.getItem("ghost_pcp_ui_appearance");
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                applyThemeAndIcons(parsed.ui_theme, parsed.ui_icon_style, false);
+                return;
+            }
+        } catch (e) {}
+        applyThemeAndIcons("wilde-neon", "auto", false);
+    })();
+    function previewAppearanceSettings() {
+        const theme = document.getElementById("ui-theme-select")?.value || "wilde-neon";
+        const iconStyle = document.getElementById("ui-icon-style-select")?.value || "auto";
+        applyThemeAndIcons(theme, iconStyle, false);
+    }
+    function updateCharCounter(inputId, limit = 500) {
+        const el = document.getElementById(inputId);
+        const counter = document.getElementById(`${inputId}-count`);
+        if (!el || !counter) return;
+        const len = (el.value || "").length;
+        counter.innerText = `${len} / ${limit}`;
+        counter.classList.toggle("near-limit", len >= Math.floor(limit * 0.85));
+    }
+
     const hashToken = location.hash ? location.hash.slice(1) : "";
     if (hashToken) {
         sessionStorage.setItem("ghost_pcp_token", hashToken);
@@ -1525,7 +2357,80 @@
     let activeStreamController = null;
     let streamingIndex = null;
     let abortRequested = false;
+    let editingFactId = null;
     let personasList = [];
+
+    function isMobileViewport() {
+        return window.innerWidth <= 760;
+    }
+
+    function applySideRailState(expanded) {
+        const rail = document.getElementById("side-rail");
+        const toggleBtn = document.getElementById("rail-toggle-btn");
+        const chev = document.getElementById("rail-chevron");
+        if (!rail) return;
+        rail.classList.toggle("expanded", Boolean(expanded));
+        if (toggleBtn) toggleBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
+        if (chev) chev.innerHTML = expanded ? "&#x2039;" : "&#x203A;";
+    }
+
+    function openMobileNav() {
+        const rail = document.getElementById("side-rail");
+        const backdrop = document.getElementById("rail-backdrop");
+        if (rail) rail.classList.add("mobile-open");
+        if (backdrop) backdrop.classList.add("open");
+    }
+
+    function closeMobileNav() {
+        const rail = document.getElementById("side-rail");
+        const backdrop = document.getElementById("rail-backdrop");
+        if (rail) rail.classList.remove("mobile-open");
+        if (backdrop) backdrop.classList.remove("open");
+    }
+
+    function toggleSideRail() {
+        if (isMobileViewport()) {
+            const rail = document.getElementById("side-rail");
+            if (rail && rail.classList.contains("mobile-open")) {
+                closeMobileNav();
+            } else {
+                openMobileNav();
+            }
+            return;
+        }
+        const rail = document.getElementById("side-rail");
+        const nextExpanded = !(rail && rail.classList.contains("expanded"));
+        applySideRailState(nextExpanded);
+        try {
+            localStorage.setItem("ghost_pcp_rail_expanded", nextExpanded ? "1" : "0");
+        } catch (e) {}
+    }
+
+    function updateComposerActionButton() {
+        const sendButton = document.getElementById("send-button");
+        if (!sendButton) return;
+        if (isGenerating) {
+            sendButton.classList.add("send-stop-mode");
+            sendButton.disabled = Boolean(abortRequested);
+            sendButton.innerHTML = abortRequested
+                ? `${STOP_ICON_SVG}<span>STOPPING...</span>`
+                : `${STOP_ICON_SVG}<span>STOP</span>`;
+            sendButton.title = "Stop generating this response";
+        } else {
+            sendButton.classList.remove("send-stop-mode");
+            sendButton.innerText = "SEND";
+            sendButton.disabled = !currentModel;
+            sendButton.title = "Send message";
+        }
+    }
+
+    function handleSendOrStop() {
+        if (isGenerating) {
+            stopGeneration();
+        } else {
+            sendMessage();
+        }
+    }
     let activePersona = null;
     let editingPersonaId = null;
     let stagedIngestFiles = [];
@@ -1572,6 +2477,43 @@
         }
         const cb = document.getElementById("web-enabled");
         if (cb && cb.checked !== webEnabled) cb.checked = webEnabled;
+    }
+
+    function syncGroundingToggles(ragVal, promptsVal) {
+        const ragCbSettings = document.getElementById("pcp-enabled");
+        const ragCbConfig = document.getElementById("config-rag-toggle");
+        const ragState = document.getElementById("config-rag-state");
+        const promptsCbSettings = document.getElementById("system-prompt-enabled");
+        const promptsCbConfig = document.getElementById("config-prompts-toggle");
+        const promptsState = document.getElementById("config-prompts-state");
+
+        const nextRag = ragVal !== null && ragVal !== undefined
+            ? Boolean(ragVal)
+            : (ragCbConfig ? ragCbConfig.checked : (ragCbSettings ? ragCbSettings.checked : true));
+        const nextPrompts = promptsVal !== null && promptsVal !== undefined
+            ? Boolean(promptsVal)
+            : (promptsCbConfig ? promptsCbConfig.checked : (promptsCbSettings ? promptsCbSettings.checked : true));
+
+        if (ragCbSettings) ragCbSettings.checked = nextRag;
+        if (ragCbConfig) ragCbConfig.checked = nextRag;
+        if (ragState) ragState.innerText = nextRag ? "ON" : "OFF";
+
+        if (promptsCbSettings) promptsCbSettings.checked = nextPrompts;
+        if (promptsCbConfig) promptsCbConfig.checked = nextPrompts;
+        if (promptsState) promptsState.innerText = nextPrompts ? "ON" : "OFF";
+
+        const badge = document.getElementById("grounding-mode-badge");
+        if (badge) {
+            const flags = [];
+            if (!nextRag) flags.push("RAG OFF");
+            if (!nextPrompts) flags.push("PROMPTS OFF");
+            if (flags.length) {
+                badge.innerText = flags.join(" · ");
+                badge.style.display = "inline-flex";
+            } else {
+                badge.style.display = "none";
+            }
+        }
     }
 
     function updateWebProviderFields() {
@@ -1979,8 +2921,12 @@
             mmproj_model: document.getElementById("mmproj-select")?.value || (lastSettings?.mmproj_model ?? "auto"),
             chat_format: document.getElementById("chat-format").value,
             auto_mount_model: document.getElementById("auto-mount-model")?.checked !== false,
+            ui_theme: document.getElementById("ui-theme-select")?.value || (lastSettings?.ui_theme ?? "wilde-neon"),
+            ui_icon_style: document.getElementById("ui-icon-style-select")?.value || (lastSettings?.ui_icon_style ?? "auto"),
+            default_user_name: (document.getElementById("default-user-name-input")?.value ?? (lastSettings?.default_user_name ?? "")).trim(),
             system_prompt: document.getElementById("system-prompt").value,
             pcp_enabled: document.getElementById("pcp-enabled").checked,
+            system_prompt_enabled: document.getElementById("system-prompt-enabled")?.checked !== false,
             pcp_top_k: Math.trunc(Number(document.getElementById("pcp-top-k").value)) || 4,
             tts_engine: document.getElementById("tts-engine")?.value || "piper",
             tts_voice: document.getElementById("tts-voice").value || "silas",
@@ -2004,6 +2950,7 @@
             top_k: Math.trunc(Number(document.getElementById("top-k-sampler").value)),
             repeat_penalty: Number(document.getElementById("repeat-penalty").value),
             presence_penalty: Number(document.getElementById("presence-penalty").value),
+            dry_multiplier: Number(document.getElementById("dry-multiplier").value),
             seed: document.getElementById("seed").value === "" ? null : Math.trunc(Number(document.getElementById("seed").value)),
             max_tokens: Math.trunc(Number(document.getElementById("max-tokens").value)) || 512,
             stop_sequences: document.getElementById("stop-sequences").value,
@@ -2018,7 +2965,7 @@
         }
         document.getElementById("system-prompt").value = settings.system_prompt || "";
         document.getElementById("chat-format").value = settings.chat_format || "auto";
-        document.getElementById("pcp-enabled").checked = settings.pcp_enabled !== false;
+        syncGroundingToggles(settings.pcp_enabled !== false, settings.system_prompt_enabled !== false);
         document.getElementById("pcp-top-k").value = settings.pcp_top_k || 4;
         if (document.getElementById("tts-engine")) {
             document.getElementById("tts-engine").value = settings.tts_engine || "piper";
@@ -2056,6 +3003,10 @@
         if (document.getElementById("web-cite-sources")) document.getElementById("web-cite-sources").checked = settings.web_cite_sources !== false;
         if (document.getElementById("auto-continuity-summary")) document.getElementById("auto-continuity-summary").checked = settings.auto_continuity_summary !== false;
         if (document.getElementById("auto-mount-model")) document.getElementById("auto-mount-model").checked = settings.auto_mount_model !== false;
+        if (document.getElementById("ui-theme-select")) document.getElementById("ui-theme-select").value = VALID_UI_THEMES.has(settings.ui_theme) ? settings.ui_theme : "wilde-neon";
+        if (document.getElementById("ui-icon-style-select")) document.getElementById("ui-icon-style-select").value = settings.ui_icon_style || "auto";
+        if (document.getElementById("default-user-name-input")) document.getElementById("default-user-name-input").value = settings.default_user_name || "";
+        applyThemeAndIcons(settings.ui_theme || "wilde-neon", settings.ui_icon_style || "auto", true);
         updateWebProviderFields();
         const temperature = settings.temperature ?? 0.7;
         const topP = settings.top_p ?? 0.95;
@@ -2063,6 +3014,7 @@
         const topK = settings.top_k ?? 40;
         const repeatPenalty = settings.repeat_penalty ?? 1.0;
         const presencePenalty = settings.presence_penalty ?? 0;
+        const dryMultiplier = settings.dry_multiplier ?? 0;
         document.getElementById("temp-slider").value = temperature;
         document.getElementById("temp-val").innerText = temperature;
         document.getElementById("top-slider").value = topP;
@@ -2075,13 +3027,15 @@
         document.getElementById("repeat-val").innerText = Number(repeatPenalty).toFixed(2);
         document.getElementById("presence-penalty").value = presencePenalty;
         document.getElementById("presence-val").innerText = Number(presencePenalty).toFixed(2);
+        document.getElementById("dry-multiplier").value = dryMultiplier;
+        document.getElementById("dry-val").innerText = Number(dryMultiplier).toFixed(2);
         document.getElementById("seed").value = settings.seed ?? "";
         document.getElementById("max-tokens").value = settings.max_tokens ?? 512;
         document.getElementById("stop-sequences").value = settings.stop_sequences || "";
         document.getElementById("context-size").value = settings.n_ctx || 8192;
     }
 
-    function setStatus(text, color = "#aaa") {
+    function setStatus(text, color = "var(--muted)") {
         const indicator = document.getElementById("status-indicator");
         indicator.innerText = text;
         indicator.style.color = color;
@@ -2158,7 +3112,7 @@
                 }
             }
             const optsList = voices.length ? voices : [{ id: "default", label: "Default Voice" }];
-            for (const selectId of ["tts-voice", "edit-persona-voice", "ingest-tts-voice"]) {
+            for (const selectId of ["tts-voice", "edit-persona-voice", "ingest-tts-voice", "profile-voice-select"]) {
                 const select = document.getElementById(selectId);
                 if (!select) continue;
                 const currentVal = select.value || (activePersona?.tts_voice) || lastSettings?.tts_voice || "silas";
@@ -2338,7 +3292,10 @@
             const editBtn = document.createElement("button");
             editBtn.className = "secondary";
             editBtn.innerText = "EDIT";
-            editBtn.onclick = () => openPersonaEditor(p.id);
+            editBtn.onclick = () => {
+                closePersonaModal();
+                openProfileModal(p.id);
+            };
             actions.appendChild(editBtn);
 
             const addBtn = document.createElement("button");
@@ -2463,6 +3420,7 @@
             pendingAttachments = [];
             renderChatAttachments();
             editingIndex = null;
+            cancelEditPersonaFact();
             lastSavedBanner = "";
             if (res.persona) applyActivePersonaToUi(res.persona);
             await fetchPersonas();
@@ -2490,6 +3448,7 @@
     }
 
     function openPersonaModal() {
+        closeMobileNav();
         closePersonaEditor();
         fetchPersonas();
         document.getElementById("persona-modal").style.display = "flex";
@@ -2501,8 +3460,8 @@
         closePersonaEditor();
     }
 
-    function populatePersonaModelSelect(selectedModel) {
-        const modelSel = document.getElementById("edit-persona-model");
+    function populatePersonaModelSelect(selectedModel, selectId = "edit-persona-model") {
+        const modelSel = document.getElementById(selectId);
         if (!modelSel) return;
         modelSel.innerHTML = `<option value="">Default (Keep Current / Last Model)</option>`;
         modelsMetadata.forEach(m => {
@@ -2531,10 +3490,9 @@
         document.getElementById("edit-persona-user-name").value = target ? (target.user_name || "") : "";
         document.getElementById("edit-persona-never-forget").value = target ? (target.never_forget || "") : "";
         document.getElementById("edit-persona-notes").value = target ? (target.notes || "") : "";
-        if (document.getElementById("edit-persona-continuity")) {
-            document.getElementById("edit-persona-continuity").value = target ? (target.continuity_notes || "") : "";
-        }
         document.getElementById("edit-persona-protected").value = target ? (target.protected_words || "") : "";
+        updateCharCounter("edit-persona-never-forget", 500);
+        updateCharCounter("edit-persona-notes", 500);
         const voiceSel = document.getElementById("edit-persona-voice");
         if (voiceSel && target?.tts_voice && Array.from(voiceSel.options).some(o => o.value === target.tts_voice)) {
             voiceSel.value = target.tts_voice;
@@ -2563,7 +3521,6 @@
             user_name: document.getElementById("edit-persona-user-name").value.trim(),
             never_forget: document.getElementById("edit-persona-never-forget").value.trim(),
             notes: document.getElementById("edit-persona-notes").value.trim(),
-            continuity_notes: document.getElementById("edit-persona-continuity")?.value.trim() || "",
             tts_voice: document.getElementById("edit-persona-voice").value || "silas",
             preferred_model: document.getElementById("edit-persona-model")?.value || "",
             protected_words: document.getElementById("edit-persona-protected").value.trim()
@@ -2764,8 +3721,84 @@
         }
     }
 
-    async function listHfRepoFiles() {
-        const repo = document.getElementById("hf-repo-input").value.trim();
+    function formatCompactCount(num) {
+        const n = Number(num) || 0;
+        if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+        if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+        return String(n);
+    }
+
+    async function searchOrListHfModels() {
+        const raw = document.getElementById("hf-repo-input").value.trim();
+        const msg = document.getElementById("dl-status-msg");
+        const resultsEl = document.getElementById("hf-search-results");
+        const picker = document.getElementById("hf-files-picker");
+        if (!raw) return;
+
+        const directRepoRe = /^(?:https?:\/\/huggingface\.co\/)?[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+(?:\/.*)?$/i;
+        if (directRepoRe.test(raw)) {
+            if (resultsEl) {
+                resultsEl.style.display = "none";
+                resultsEl.innerHTML = "";
+            }
+            await listHfRepoFiles(raw, "");
+            return;
+        }
+
+        if (picker) picker.style.display = "none";
+        if (resultsEl) {
+            resultsEl.style.display = "none";
+            resultsEl.innerHTML = "";
+        }
+        msg.innerText = `Searching HuggingFace GGUF models for "${raw}"...`;
+        try {
+            const data = await api(`/models/hf-search?q=${encodeURIComponent(raw)}&limit=12`);
+            const items = data.results || [];
+            const preferredQuant = String(data.preferred_quant || "");
+            if (!items.length) {
+                msg.innerText = `No public GGUF repos matched "${raw}". Try fewer keywords or paste an owner/repo ID.`;
+                return;
+            }
+            items.forEach(item => {
+                const row = document.createElement("div");
+                row.style.cssText = "display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-raised);";
+
+                const info = document.createElement("div");
+                info.style.cssText = "min-width: 0; flex: 1;";
+
+                const title = document.createElement("div");
+                title.style.cssText = "font-size: 12.5px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;";
+                title.textContent = item.repo_id;
+
+                const meta = document.createElement("div");
+                meta.style.cssText = "font-size: 11px; color: var(--muted); margin-top: 2px;";
+                meta.textContent = `${formatCompactCount(item.downloads)} downloads · ${formatCompactCount(item.likes)} likes${item.gated ? " · Gated" : ""}`;
+
+                info.appendChild(title);
+                info.appendChild(meta);
+
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "secondary";
+                btn.style.cssText = "padding: 4px 10px; font-size: 11.5px; flex-shrink: 0;";
+                btn.textContent = "VIEW FILES";
+                btn.onclick = () => listHfRepoFiles(item.repo_id, preferredQuant);
+
+                row.appendChild(info);
+                row.appendChild(btn);
+                resultsEl.appendChild(row);
+            });
+            resultsEl.style.display = "flex";
+            msg.innerText = `Found ${items.length} HuggingFace GGUF repo(s). Click VIEW FILES to pick a quant.`;
+        } catch (e) {
+            msg.innerText = e.message;
+        }
+    }
+
+    async function listHfRepoFiles(repoOverride = null, preferredQuant = "") {
+        const inputEl = document.getElementById("hf-repo-input");
+        const repo = (repoOverride !== null ? String(repoOverride) : inputEl.value).trim();
+        if (repoOverride !== null) inputEl.value = repo;
         const msg = document.getElementById("dl-status-msg");
         if (!repo) return;
         msg.innerText = `Inspecting ${repo}...`;
@@ -2782,6 +3815,11 @@
                 opt.innerText = `${f.local_name} (${f.size_gb} GB)`;
                 fileSel.appendChild(opt);
             });
+            if (preferredQuant && fileSel.options.length) {
+                const needle = preferredQuant.toLowerCase();
+                const matchIdx = Array.from(fileSel.options).findIndex(o => o.text.toLowerCase().includes(needle));
+                if (matchIdx >= 0) fileSel.selectedIndex = matchIdx;
+            }
             (data.mmprojs || []).forEach(m => {
                 const opt = document.createElement("option");
                 opt.value = m.filename;
@@ -2789,8 +3827,9 @@
                 mmSel.appendChild(opt);
             });
             picker.style.display = (data.models || []).length ? "flex" : "none";
+            const mmCount = (data.mmprojs || []).length;
             msg.innerText = (data.models || []).length
-                ? `Found ${data.models.length} GGUF file(s) in ${data.repo_id}.`
+                ? `Found ${data.models.length} GGUF file(s)${mmCount ? ` and ${mmCount} mmproj file(s)` : ""} in ${data.repo_id}.`
                 : `No .gguf files found in ${data.repo_id}.`;
         } catch (e) {
             msg.innerText = e.message;
@@ -2995,7 +4034,7 @@
             document.getElementById("fit-report").innerText = reportLines.join("\n");
             loaderMsg.innerText = `Mounted ${model}${currentVisionCapable ? ` with vision (${currentMmproj})` : ""} in ${loaded.load_seconds}s. Ready to chat.`;
             document.getElementById("user-input").disabled = false;
-            document.getElementById("send-button").disabled = false;
+            updateComposerActionButton();
         } catch (e) {
             setStatus("LOAD FAILED", "var(--danger)");
             loaderMsg.innerText = e.message;
@@ -3018,7 +4057,7 @@
             currentVisionCapable = false;
             updateMmprojHint();
             document.getElementById("user-input").disabled = true;
-            document.getElementById("send-button").disabled = true;
+            updateComposerActionButton();
             setStatus("MODEL UNLOADED", "#888");
             document.getElementById("loader-message").innerText = "Model unloaded from VRAM.";
         } catch (e) {
@@ -3143,7 +4182,7 @@
                 ${bannerHtml}
                 <img src="/assets/ghost_logo_portrait.png" alt="GHostPCP — GPU Hosted Pure Concentrated Personality">
                 ${personaHtml}
-                <p>GPU Hosted Pure Concentrated Personality.<br>Your archive volumes are treated as authoritative lived memory—with zero citations or document labels.</p>
+                <p>GPU Hosted Pure Concentrated Personality.<br>Your archive volumes are treated as authoritative lived memory.<br>Zero citations or document labels.</p>
                 <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 14px;">
                     <button type="button" class="secondary" onclick="openPersonaModal()">CHOOSE / SWITCH AI</button>
                     <button type="button" onclick="openNewPersonaImport()">+ IMPORT NEW AI</button>
@@ -3570,16 +4609,19 @@
     async function stopGeneration() {
         if (!isGenerating || abortRequested) return;
         abortRequested = true;
+        updateComposerActionButton();
         renderConversation(false);
         try {
             const result = await api("/abort", { method: "POST" });
             if (result.status !== "aborting") {
                 abortRequested = false;
+                updateComposerActionButton();
                 renderConversation(false);
                 return;
             }
         } catch (e) {
             abortRequested = false;
+            updateComposerActionButton();
             renderConversation(false);
             setStatus(`Could not stop generation: ${e.message}`, "var(--warn)");
             return;
@@ -3695,10 +4737,12 @@
                     top_k: settings.top_k,
                     repeat_penalty: settings.repeat_penalty,
                     presence_penalty: settings.presence_penalty,
+                    dry_multiplier: settings.dry_multiplier,
                     seed: settings.seed,
                     stop: stop.length ? stop : null,
                     max_tokens: settings.max_tokens,
                     use_pcp: settings.pcp_enabled,
+                    use_system_prompt: settings.system_prompt_enabled !== false,
                     pcp_top_k: settings.pcp_top_k,
                     show_reasoning: settings.show_reasoning,
                     use_web: webEnabled,
@@ -3748,9 +4792,8 @@
         isGenerating = true;
         abortRequested = false;
         editingIndex = null;
-        const sendButton = document.getElementById("send-button");
         const newChatButton = document.getElementById("new-chat-button");
-        sendButton.disabled = true;
+        updateComposerActionButton();
         newChatButton.disabled = true;
 
         const previousContent = conversation[idx].content;
@@ -3779,7 +4822,7 @@
             abortRequested = false;
             streamingIndex = null;
             activeStreamController = null;
-            sendButton.disabled = false;
+            updateComposerActionButton();
             newChatButton.disabled = false;
             renderConversation(false);
             await syncConversationToServer();
@@ -3985,9 +5028,8 @@
         isGenerating = true;
         abortRequested = false;
         editingIndex = null;
-        const sendButton = document.getElementById("send-button");
         const newChatButton = document.getElementById("new-chat-button");
-        sendButton.disabled = true;
+        updateComposerActionButton();
         newChatButton.disabled = true;
 
         let userContent = text;
@@ -4033,7 +5075,7 @@
             abortRequested = false;
             streamingIndex = null;
             activeStreamController = null;
-            sendButton.disabled = false;
+            updateComposerActionButton();
             newChatButton.disabled = false;
             renderConversation(false);
             await syncConversationToServer();
@@ -4042,6 +5084,7 @@
     }
 
     async function saveAndClearChat() {
+        closeMobileNav();
         if (isGenerating) return;
         if (conversation.length === 0) {
             alert("There are no messages in the current window to save yet.");
@@ -4049,10 +5092,12 @@
         }
         const saveBtn = document.getElementById("save-clear-button");
         const newChatBtn = document.getElementById("new-chat-button");
+        const labelEl = saveBtn ? saveBtn.querySelector(".rail-label") : null;
         saveBtn.disabled = true;
         newChatBtn.disabled = true;
-        const originalText = saveBtn.innerText;
-        saveBtn.innerText = "SAVING...";
+        const originalText = labelEl ? labelEl.innerText : saveBtn.innerText;
+        if (labelEl) labelEl.innerText = "SAVING...";
+        else saveBtn.innerText = "SAVING...";
         localHistoryEpoch += 1;
         isSyncingHistory = true;
         try {
@@ -4073,13 +5118,15 @@
             alert(`Save & Clear failed: ${error.message}`);
         } finally {
             isSyncingHistory = false;
-            saveBtn.innerText = originalText;
+            if (labelEl) labelEl.innerText = originalText;
+            else saveBtn.innerText = originalText;
             saveBtn.disabled = false;
             newChatBtn.disabled = false;
         }
     }
 
     async function startNewChat() {
+        closeMobileNav();
         isSyncingHistory = true;
         const confirmed = conversation.length === 0 || window.confirm("Clear this conversation without saving it to the archive? (Use SAVE & CLEAR if you want to keep these memories.)");
         if (!confirmed) {
@@ -4092,6 +5139,7 @@
         try {
             conversation.length = 0;
             editingIndex = null;
+            cancelEditPersonaFact();
             lastSavedBanner = "";
             renderConversation(false);
             await syncConversationToServer();
@@ -4142,6 +5190,8 @@
         document.getElementById("ingest-never-forget").value = p.never_forget || "";
         document.getElementById("ingest-persona-notes").value = p.notes || "";
         document.getElementById("ingest-protected-words").value = p.protected_words || "";
+        updateCharCounter("ingest-never-forget", 500);
+        updateCharCounter("ingest-persona-notes", 500);
         const vSel = document.getElementById("ingest-tts-voice");
         if (vSel && p.tts_voice && Array.from(vSel.options).some(o => o.value === p.tts_voice)) {
             vSel.value = p.tts_voice;
@@ -4171,10 +5221,12 @@
         }
         if (modeNew?.checked) {
             document.getElementById("ingest-persona-name").value = "";
-            document.getElementById("ingest-user-name").value = "";
+            document.getElementById("ingest-user-name").value = lastSettings?.default_user_name || "";
             document.getElementById("ingest-never-forget").value = "";
             document.getElementById("ingest-persona-notes").value = "";
             document.getElementById("ingest-protected-words").value = document.getElementById("protected-words")?.value || "";
+            updateCharCounter("ingest-never-forget", 500);
+            updateCharCounter("ingest-persona-notes", 500);
         }
         toggleIngestTargetMode();
         if (step) step.style.display = "flex";
@@ -4394,7 +5446,7 @@
             if (stopBtn) {
                 stopBtn.disabled = Boolean(!remoteInfo.tunnel_running && !remoteInfo.tunnel_starting);
             }
-            if (remoteInfo.tunnel_starting) {
+            if (remoteInfo.tunnel_starting || (remoteInfo.tunnel_running && !remoteInfo.tunnel_url)) {
                 tunnelStatus.innerText = "Starting Cloudflare Quick Tunnel...";
                 startTunnelPolling();
             } else if (remoteInfo.tunnel_running && remoteInfo.tunnel_url) {
@@ -4417,19 +5469,20 @@
                 if (!qrRes.ok) {
                     throw new Error(`QR request failed (${qrRes.status})`);
                 }
-                const svgBlob = await qrRes.blob();
+                const svgText = await qrRes.text();
                 if (activeQrObjectUrl) {
                     URL.revokeObjectURL(activeQrObjectUrl);
+                    activeQrObjectUrl = null;
                 }
-                activeQrObjectUrl = URL.createObjectURL(svgBlob);
-                qrImg.src = activeQrObjectUrl;
+                qrImg.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText);
             } else {
                 if (activeQrObjectUrl) {
                     URL.revokeObjectURL(activeQrObjectUrl);
                     activeQrObjectUrl = null;
                 }
+                qrImg.removeAttribute("src");
                 qrImg.style.display = "none";
-                urlDisplay.innerText = remoteInfo.tunnel_starting
+                urlDisplay.innerText = (remoteInfo.tunnel_starting || remoteInfo.tunnel_running)
                     ? "Generating https://*.trycloudflare.com link (takes ~4 seconds)..."
                     : "Click START CLOUDFLARE TUNNEL above to generate an encrypted anywhere link.";
             }
@@ -4492,11 +5545,10 @@
 
     // --- Modal Controls ---
     function openSettings() {
+        closeMobileNav();
         document.getElementById("settings-modal").style.display = "flex";
         fetchModels();
         fetchModelCatalog();
-        fetchVoices();
-        fetchMicDevices();
     }
     function closeSettings() {
         document.getElementById("settings-modal").style.display = "none";
@@ -4509,7 +5561,269 @@
             document.getElementById("loader-message").innerText = e.message;
         }
     }
+
+    function openAppSettingsModal() {
+        closeMobileNav();
+        const msgEl = document.getElementById("app-settings-message");
+        if (msgEl) msgEl.innerText = "";
+        if (lastSettings) writeSettings(lastSettings);
+        document.getElementById("app-settings-modal").style.display = "flex";
+        fetchVoices();
+        fetchMicDevices();
+    }
+    function closeAppSettingsModal(revert = true) {
+        if (revert && lastSettings) {
+            writeSettings(lastSettings);
+            if (activePersona) applyActivePersonaToUi(activePersona);
+        }
+        document.getElementById("app-settings-modal").style.display = "none";
+    }
+    async function saveAppSettingsAndClose() {
+        const msgEl = document.getElementById("app-settings-message");
+        try {
+            await persistSettings();
+            closeAppSettingsModal(false);
+        } catch (e) {
+            if (msgEl) msgEl.innerText = `Error: ${e.message}`;
+        }
+    }
+
+    function populateProfileEditor(personaId) {
+        const selectEl = document.getElementById("profile-persona-select");
+        const target = personaId ? personasList.find(p => p.id === personaId) : null;
+        if (selectEl && target && Array.from(selectEl.options).some(o => o.value === target.id)) {
+            selectEl.value = target.id;
+        }
+        document.getElementById("profile-persona-name").value = target ? (target.name || "") : "";
+        document.getElementById("profile-user-name").value = target ? (target.user_name || "") : "";
+        document.getElementById("profile-never-forget").value = target ? (target.never_forget || "") : "";
+        document.getElementById("profile-notes").value = target ? (target.notes || "") : "";
+        document.getElementById("profile-protected-words").value = target ? (target.protected_words || "") : "";
+        updateCharCounter("profile-never-forget", 500);
+        updateCharCounter("profile-notes", 500);
+        const voiceSel = document.getElementById("profile-voice-select");
+        if (voiceSel && target?.tts_voice && Array.from(voiceSel.options).some(o => o.value === target.tts_voice)) {
+            voiceSel.value = target.tts_voice;
+        }
+        populatePersonaModelSelect(target ? (target.preferred_model || "") : "", "profile-model-select");
+    }
+
+    function onProfilePersonaSelectChange() {
+        const selectedId = document.getElementById("profile-persona-select")?.value || "";
+        populateProfileEditor(selectedId);
+    }
+
+    async function openProfileModal(personaId = null) {
+        closeMobileNav();
+        const msgEl = document.getElementById("profile-modal-message");
+        if (msgEl) msgEl.innerText = "";
+        if (document.getElementById("default-user-name-input")) {
+            document.getElementById("default-user-name-input").value = lastSettings?.default_user_name || "";
+        }
+        document.getElementById("profile-modal").style.display = "flex";
+        await Promise.all([fetchPersonas(), fetchVoices()]);
+        if (!modelsMetadata.length) {
+            await fetchModels();
+        }
+        const selectEl = document.getElementById("profile-persona-select");
+        if (selectEl) {
+            selectEl.innerHTML = "";
+            if (!personasList.length) {
+                const emptyOpt = document.createElement("option");
+                emptyOpt.value = "";
+                emptyOpt.innerText = "No AI personas created yet";
+                selectEl.appendChild(emptyOpt);
+            } else {
+                personasList.forEach(p => {
+                    const opt = document.createElement("option");
+                    opt.value = p.id;
+                    opt.innerText = p.active ? `${p.name} (Active)` : p.name;
+                    selectEl.appendChild(opt);
+                });
+            }
+        }
+        const chosenId = personaId || activePersona?.id || personasList[0]?.id || "";
+        populateProfileEditor(chosenId);
+    }
+
+    function closeProfileModal() {
+        document.getElementById("profile-modal").style.display = "none";
+    }
+
+    async function saveProfileModal() {
+        const msgEl = document.getElementById("profile-modal-message");
+        const selectedId = document.getElementById("profile-persona-select")?.value || "";
+        const defaultName = (document.getElementById("default-user-name-input")?.value || "").trim();
+        try {
+            const nextSettings = { ...readSettings(), default_user_name: defaultName };
+            await api("/settings", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(nextSettings)
+            });
+            lastSettings = nextSettings;
+
+            if (selectedId) {
+                const name = (document.getElementById("profile-persona-name")?.value || "").trim();
+                if (!name) {
+                    if (msgEl) msgEl.innerText = "Please enter an AI persona name.";
+                    document.getElementById("profile-persona-name")?.focus();
+                    return;
+                }
+                const payload = {
+                    name,
+                    user_name: (document.getElementById("profile-user-name")?.value || "").trim(),
+                    never_forget: (document.getElementById("profile-never-forget")?.value || "").trim(),
+                    notes: (document.getElementById("profile-notes")?.value || "").trim(),
+                    tts_voice: document.getElementById("profile-voice-select")?.value || "silas",
+                    preferred_model: document.getElementById("profile-model-select")?.value || "",
+                    protected_words: (document.getElementById("profile-protected-words")?.value || "").trim()
+                };
+                const res = await api(`/personas/${encodeURIComponent(selectedId)}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                await fetchPersonas();
+                if (activePersona && activePersona.id === selectedId && res.persona) {
+                    applyActivePersonaToUi(res.persona);
+                }
+                populateProfileEditor(selectedId);
+                if (msgEl) msgEl.innerText = `Saved profile for ${name}.`;
+            } else {
+                if (msgEl) msgEl.innerText = "Saved global user default name.";
+            }
+            await refreshPCPStatus();
+        } catch (e) {
+            if (msgEl) msgEl.innerText = `Error: ${e.message}`;
+        }
+    }
+
+    async function applyUserProfileToAllPersonas() {
+        const msgEl = document.getElementById("profile-modal-message");
+        const defaultName = (document.getElementById("default-user-name-input")?.value || "").trim();
+        const applyVoice = Boolean(document.getElementById("apply-voice-all")?.checked);
+        const applyModel = Boolean(document.getElementById("apply-model-all")?.checked);
+        const selectedVoice = document.getElementById("profile-voice-select")?.value || "";
+        const selectedModel = document.getElementById("profile-model-select")?.value || "";
+        try {
+            const res = await api("/personas/apply-profile", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    user_name: defaultName,
+                    tts_voice: selectedVoice,
+                    preferred_model: selectedModel,
+                    apply_user_name: true,
+                    apply_voice: applyVoice,
+                    apply_model: applyModel
+                })
+            });
+            if (lastSettings) lastSettings.default_user_name = defaultName;
+            await fetchPersonas();
+            const currentSel = document.getElementById("profile-persona-select")?.value || activePersona?.id || "";
+            if (currentSel) populateProfileEditor(currentSel);
+            if (activePersona) applyActivePersonaToUi(activePersona);
+            if (msgEl) msgEl.innerText = res.message || `Applied profile settings to ${res.updated_count || 0} AI persona(s).`;
+        } catch (e) {
+            if (msgEl) msgEl.innerText = `Error: ${e.message}`;
+        }
+    }
+
+    function escapeHtmlInline(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    async function copyInfoPath(label, pathValue) {
+        const msgEl = document.getElementById("info-modal-message");
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(pathValue);
+            } else {
+                const ta = document.createElement("textarea");
+                ta.value = pathValue;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand("copy");
+                document.body.removeChild(ta);
+            }
+            if (msgEl) msgEl.innerText = `Copied ${label}: ${pathValue}`;
+        } catch (e) {
+            if (msgEl) msgEl.innerText = `${label}: ${pathValue}`;
+        }
+    }
+
+    async function openInfoModal() {
+        closeMobileNav();
+        const modal = document.getElementById("info-modal");
+        const gridEl = document.getElementById("info-summary-grid");
+        const pathsEl = document.getElementById("info-paths-list");
+        const msgEl = document.getElementById("info-modal-message");
+        if (msgEl) msgEl.innerText = "";
+        if (modal) modal.style.display = "flex";
+        try {
+            const info = await api("/info");
+            const gpus = (info.gpu_devices && info.gpu_devices.length)
+                ? info.gpu_devices.map(g => `${g.name} (${g.free_gib}/${g.total_gib} GiB free)`).join("; ")
+                : "No dedicated GPU detected (CPU fallback)";
+            const loaded = info.resident_model
+                ? `${info.resident_model} (ctx ${info.n_ctx || "?"}, GPU layers ${info.gpu_layers ?? "?"}${info.vision_capable ? ", Vision" : ""})`
+                : "No model mounted";
+            if (gridEl) {
+                gridEl.innerHTML = [
+                    `<div><strong>Version:</strong> GHostPCP v${escapeHtmlInline(info.version)} &middot; <strong>Build:</strong> ${info.is_frozen ? "Standalone Executable" : "Python Source"}</div>`,
+                    `<div><strong>System:</strong> ${escapeHtmlInline(info.platform)} &middot; Python ${escapeHtmlInline(info.python_version)} &middot; ${escapeHtmlInline(info.system_ram_gib ?? "?")} GiB RAM</div>`,
+                    `<div><strong>Compute Backend:</strong> ${escapeHtmlInline(info.backend)} &middot; CPU Threads: ${escapeHtmlInline(info.physical_cores)}</div>`,
+                    `<div><strong>GPU(s):</strong> ${escapeHtmlInline(gpus)}</div>`,
+                    `<div><strong>Loaded Model:</strong> ${escapeHtmlInline(loaded)}</div>`
+                ].join("");
+            }
+            if (pathsEl) {
+                pathsEl.innerHTML = "";
+                const pathLabels = [
+                    ["App Directory", info.paths?.app_dir],
+                    ["GGUF Models", info.paths?.model_dir],
+                    ["PCP Memories & Personas", info.paths?.pcp_data_dir],
+                    ["Piper Voices", info.paths?.piper_dir],
+                    ["Whisper STT", info.paths?.stt_dir],
+                    ["Settings JSON", info.paths?.settings_path],
+                    ["Runtime Log", info.paths?.log_path]
+                ];
+                pathLabels.forEach(([label, val]) => {
+                    if (!val) return;
+                    const row = document.createElement("div");
+                    row.className = "path-row";
+                    const lbl = document.createElement("strong");
+                    lbl.innerText = label;
+                    const code = document.createElement("code");
+                    code.innerText = val;
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "secondary";
+                    btn.style.padding = "4px 9px";
+                    btn.style.fontSize = "11px";
+                    btn.innerText = "COPY";
+                    btn.onclick = () => copyInfoPath(label, val);
+                    row.appendChild(lbl);
+                    row.appendChild(code);
+                    row.appendChild(btn);
+                    pathsEl.appendChild(row);
+                });
+            }
+        } catch (e) {
+            if (gridEl) gridEl.innerText = `Could not load system info: ${e.message}`;
+        }
+    }
+
+    function closeInfoModal() {
+        document.getElementById("info-modal").style.display = "none";
+    }
     function openArchiveModal() {
+        closeMobileNav();
         fetchPersonas();
         fetchVoices();
         refreshPCPStatus();
@@ -4525,8 +5839,10 @@
 
     // --- Second-Brain Memory Inspector, Facts & Threads Modal ---
     function openMemoriesModal() {
+        closeMobileNav();
         document.getElementById("memories-modal").style.display = "flex";
         document.getElementById("memories-modal-message").innerText = "";
+        cancelEditPersonaFact();
         closeVolumeEditor();
         loadPersonaFacts();
         loadPersonaThreads();
@@ -4538,6 +5854,7 @@
     }
     function closeMemoriesModal() {
         document.getElementById("memories-modal").style.display = "none";
+        cancelEditPersonaFact();
         closeVolumeEditor();
     }
     function switchMemoryTab(tabName) {
@@ -4584,6 +5901,56 @@
         }
     }
 
+    function startEditPersonaFact(factObj) {
+        if (!factObj || !factObj.id) return;
+        editingFactId = factObj.id;
+        document.getElementById("fact-subject-input").value = factObj.subject || "";
+        document.getElementById("fact-aliases-input").value = Array.isArray(factObj.aliases) ? factObj.aliases.join(", ") : "";
+        const catSel = document.getElementById("fact-category-input");
+        if (catSel) {
+            const catVal = factObj.category || "general";
+            catSel.value = Array.from(catSel.options).some(o => o.value === catVal) ? catVal : "general";
+        }
+        document.getElementById("fact-pinned-input").checked = factObj.pinned !== false;
+        document.getElementById("fact-text-input").value = factObj.fact || "";
+        const saveBtn = document.getElementById("fact-save-btn");
+        const cancelBtn = document.getElementById("fact-cancel-btn");
+        if (saveBtn) saveBtn.innerText = "SAVE FACT CHANGES";
+        if (cancelBtn) cancelBtn.style.display = "inline-block";
+        document.querySelectorAll("#mem-facts-list .mem-item").forEach(el => {
+            el.classList.toggle("editing-active", el.dataset.factId === editingFactId);
+        });
+        const msgEl = document.getElementById("memories-modal-message");
+        if (msgEl) msgEl.innerText = `Editing core fact for "${factObj.subject}".`;
+        const textEl = document.getElementById("fact-text-input");
+        if (textEl) {
+            textEl.scrollIntoView({ behavior: "smooth", block: "center" });
+            textEl.focus();
+            textEl.setSelectionRange(textEl.value.length, textEl.value.length);
+        }
+    }
+
+    function cancelEditPersonaFact() {
+        editingFactId = null;
+        const subjEl = document.getElementById("fact-subject-input");
+        const aliasEl = document.getElementById("fact-aliases-input");
+        const catEl = document.getElementById("fact-category-input");
+        const pinEl = document.getElementById("fact-pinned-input");
+        const textEl = document.getElementById("fact-text-input");
+        if (subjEl) subjEl.value = "";
+        if (aliasEl) aliasEl.value = "";
+        if (catEl) catEl.value = "person";
+        if (pinEl) pinEl.checked = true;
+        if (textEl) textEl.value = "";
+        const saveBtn = document.getElementById("fact-save-btn");
+        const cancelBtn = document.getElementById("fact-cancel-btn");
+        if (saveBtn) saveBtn.innerText = "+ SAVE CORE FACT";
+        if (cancelBtn) cancelBtn.style.display = "none";
+        document.querySelectorAll("#mem-facts-list .mem-item").forEach(el => {
+            el.classList.remove("editing-active");
+        });
+    }
+
     async function loadPersonaFacts() {
         const list = document.getElementById("mem-facts-list");
         if (!list) return;
@@ -4601,11 +5968,24 @@
             list.replaceChildren();
             facts.forEach(f => {
                 const div = document.createElement("div");
-                div.className = "mem-item";
+                div.className = "mem-item" + (editingFactId === f.id ? " editing-active" : "");
+                div.dataset.factId = f.id;
                 const aliasText = (f.aliases || []).length ? `Aliases: ${f.aliases.join(", ")}` : "";
                 const hdr = document.createElement("div");
                 hdr.className = "mem-item-hdr";
-                hdr.innerHTML = `<div><strong style="color:var(--text);">${escapeHtml(f.subject)}</strong> <span class="source-pill">${escapeHtml(f.category)}</span></div>`;
+                const pinnedBadge = f.pinned !== false ? ` <span class="source-pill" style="color:var(--ok);border-color:rgba(95,227,161,0.4);">PINNED</span>` : "";
+                hdr.innerHTML = `<div><strong style="color:var(--text);">${escapeHtml(f.subject)}</strong> <span class="source-pill">${escapeHtml(f.category)}</span>${pinnedBadge}</div>`;
+                const btnGroup = document.createElement("div");
+                btnGroup.style.display = "flex";
+                btnGroup.style.gap = "6px";
+                btnGroup.style.alignItems = "center";
+                const editBtn = document.createElement("button");
+                editBtn.type = "button";
+                editBtn.className = "secondary";
+                editBtn.style.padding = "3px 8px";
+                editBtn.style.fontSize = "11px";
+                editBtn.innerText = "EDIT";
+                editBtn.onclick = () => startEditPersonaFact(f);
                 const delBtn = document.createElement("button");
                 delBtn.type = "button";
                 delBtn.className = "secondary";
@@ -4614,7 +5994,9 @@
                 delBtn.style.color = "var(--danger)";
                 delBtn.innerText = "DELETE";
                 delBtn.onclick = () => deletePersonaFact(f.id);
-                hdr.appendChild(delBtn);
+                btnGroup.appendChild(editBtn);
+                btnGroup.appendChild(delBtn);
+                hdr.appendChild(btnGroup);
                 div.appendChild(hdr);
                 if (aliasText) {
                     const aEl = document.createElement("div");
@@ -4647,16 +6029,25 @@
             return;
         }
         const aliases = rawAliases.split(",").map(s => s.trim()).filter(Boolean);
+        const wasEditingId = editingFactId;
         try {
-            await api(`/personas/${encodeURIComponent(activePersona.id)}/facts`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ subject, aliases, category, pinned, fact })
-            });
-            document.getElementById("fact-subject-input").value = "";
-            document.getElementById("fact-aliases-input").value = "";
-            document.getElementById("fact-text-input").value = "";
-            document.getElementById("memories-modal-message").innerText = `Saved core fact for "${subject}".`;
+            if (wasEditingId) {
+                await api(`/personas/${encodeURIComponent(activePersona.id)}/facts/${encodeURIComponent(wasEditingId)}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ id: wasEditingId, subject, aliases, category, pinned, fact })
+                });
+                cancelEditPersonaFact();
+                document.getElementById("memories-modal-message").innerText = `Updated core fact for "${subject}".`;
+            } else {
+                await api(`/personas/${encodeURIComponent(activePersona.id)}/facts`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ subject, aliases, category, pinned, fact })
+                });
+                cancelEditPersonaFact();
+                document.getElementById("memories-modal-message").innerText = `Saved core fact for "${subject}".`;
+            }
             await loadPersonaFacts();
             await fetchPersonas();
         } catch (e) {
@@ -4668,6 +6059,9 @@
         if (!activePersona?.id) return;
         try {
             await api(`/personas/${encodeURIComponent(activePersona.id)}/facts/${encodeURIComponent(factId)}`, { method: "DELETE" });
+            if (editingFactId === factId) {
+                cancelEditPersonaFact();
+            }
             await loadPersonaFacts();
             await fetchPersonas();
         } catch (e) {
@@ -4883,6 +6277,7 @@
     }
 
     async function openRemoteModal() {
+        closeMobileNav();
         document.getElementById("remote-modal").style.display = "flex";
         await refreshRemoteModal();
         if (remoteInfo && !remoteInfo.tunnel_running && !remoteInfo.tunnel_starting) {
@@ -4906,10 +6301,163 @@
         loadConversationFromServer(false);
     });
 
+    function initDesktopContextMenu() {
+        const menu = document.getElementById("ghost-context-menu");
+        if (!menu) return;
+        const hideMenu = () => { menu.style.display = "none"; menu.replaceChildren(); };
+        menu.addEventListener("mousedown", e => e.preventDefault());
+        document.addEventListener("click", hideMenu);
+        window.addEventListener("blur", hideMenu);
+        document.addEventListener("keydown", e => {
+            if (e.key === "Escape") {
+                hideMenu();
+                closeMobileNav();
+            }
+        });
+        document.addEventListener("contextmenu", event => {
+            const isDesktopShell = Boolean(window.pywebview || (window.chrome && window.chrome.webview));
+            if (!isDesktopShell) return;
+            const target = event.target;
+            const isEditable = Boolean(
+                target && (
+                    target.tagName === "TEXTAREA" ||
+                    (target.tagName === "INPUT" && !/^(checkbox|radio|file|range|button|submit)$/i.test(target.type || ""))
+                )
+            );
+            const selected = String(window.getSelection ? window.getSelection().toString() : "");
+            const msgCard = target?.closest?.(".message[data-message-index]");
+            const inChat = Boolean(target?.closest?.("#chat-container"));
+
+            const items = [];
+            const addBtn = (label, shortcut, handler, disabled = false) => {
+                items.push({ type: "btn", label, shortcut, handler, disabled });
+            };
+            const addSep = () => {
+                if (items.length && items[items.length - 1].type !== "sep") items.push({ type: "sep" });
+            };
+
+            if (isEditable) {
+                const start = target.selectionStart ?? 0;
+                const end = target.selectionEnd ?? 0;
+                const hasSel = end > start;
+                const writable = !target.readOnly && !target.disabled;
+                addBtn("Cut", "Ctrl+X", async () => {
+                    const txt = target.value.slice(start, end);
+                    await copyTextToClipboard(txt);
+                    target.focus();
+                    target.setRangeText("", start, end, "start");
+                    target.dispatchEvent(new Event("input", { bubbles: true }));
+                }, !writable || !hasSel);
+                addBtn("Copy", "Ctrl+C", async () => {
+                    await copyTextToClipboard(target.value.slice(start, end));
+                    target.focus();
+                }, !hasSel);
+                addBtn("Paste", "Ctrl+V", async () => {
+                    if (!navigator.clipboard || !navigator.clipboard.readText) {
+                        alert("Press Ctrl+V to paste directly.");
+                        return;
+                    }
+                    try {
+                        const clip = await navigator.clipboard.readText();
+                        target.focus();
+                        target.setRangeText(clip, start, end, "end");
+                        target.dispatchEvent(new Event("input", { bubbles: true }));
+                    } catch (e) {
+                        alert("Press Ctrl+V to paste directly.");
+                    }
+                }, !writable);
+                addSep();
+                addBtn("Select All", "Ctrl+A", () => {
+                    target.focus();
+                    target.select();
+                }, !target.value);
+            } else {
+                if (selected) {
+                    addBtn("Copy Selection", "Ctrl+C", async () => {
+                        await copyTextToClipboard(selected);
+                    });
+                }
+                if (msgCard) {
+                    const msgIdx = Number(msgCard.dataset.messageIndex);
+                    const msgObj = conversation[msgIdx];
+                    if (msgObj) {
+                        addBtn("Copy This Message", "", async () => {
+                            const plain = extractPlainText(msgObj.content);
+                            const clean = msgObj.role === "assistant" ? stripThinkBlocks(plain) : plain;
+                            await copyTextToClipboard(clean);
+                        });
+                    }
+                }
+                if (inChat && conversation.length > 0) {
+                    addSep();
+                    addBtn("Select All Chat", "", () => {
+                        const chatEl = document.getElementById("chat-container");
+                        if (chatEl && window.getSelection) {
+                            const range = document.createRange();
+                            range.selectNodeContents(chatEl);
+                            const sel = window.getSelection();
+                            sel.removeAllRanges();
+                            sel.addRange(range);
+                        }
+                    });
+                    addBtn("Copy Entire Chat", "", async () => {
+                        const transcript = conversation.map(m => {
+                            const speaker = m.role === "user" ? (activePersona?.user_name || "You") : (activePersona?.name || "AI");
+                            const plain = extractPlainText(m.content);
+                            const clean = m.role === "assistant" ? stripThinkBlocks(plain) : plain;
+                            return `${speaker}:\n${clean}`;
+                        }).join("\n\n");
+                        await copyTextToClipboard(transcript);
+                    });
+                }
+            }
+
+            if (!items.length) return;
+            event.preventDefault();
+            menu.replaceChildren();
+            items.forEach(item => {
+                if (item.type === "sep") {
+                    const sep = document.createElement("div");
+                    sep.className = "ctx-sep";
+                    menu.appendChild(sep);
+                    return;
+                }
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.disabled = Boolean(item.disabled);
+                const lbl = document.createElement("span");
+                lbl.innerText = item.label;
+                btn.appendChild(lbl);
+                if (item.shortcut) {
+                    const sc = document.createElement("span");
+                    sc.style.color = "var(--muted)";
+                    sc.style.fontSize = "11px";
+                    sc.innerText = item.shortcut;
+                    btn.appendChild(sc);
+                }
+                btn.onclick = async () => {
+                    hideMenu();
+                    await item.handler();
+                };
+                menu.appendChild(btn);
+            });
+            menu.style.display = "flex";
+            const rect = menu.getBoundingClientRect();
+            const left = Math.min(event.clientX, Math.max(8, window.innerWidth - rect.width - 8));
+            const top = Math.min(event.clientY, Math.max(8, window.innerHeight - rect.height - 8));
+            menu.style.left = `${left}px`;
+            menu.style.top = `${top}px`;
+        });
+    }
+
     async function initialize() {
+        try {
+            applySideRailState(localStorage.getItem("ghost_pcp_rail_expanded") === "1");
+        } catch (e) {}
+        initDesktopContextMenu();
         renderConversation(false);
         document.getElementById("user-input").disabled = true;
-        document.getElementById("send-button").disabled = true;
+        updateComposerActionButton();
         try {
             lastSettings = await api("/settings");
             writeSettings(lastSettings);
@@ -4937,12 +6485,12 @@
                 if (currentModel) {
                     setStatus(`ONLINE: ${currentModel}${currentVisionCapable ? " (VISION)" : ""}`, "var(--purple)");
                     document.getElementById("user-input").disabled = false;
-                    document.getElementById("send-button").disabled = false;
+                    updateComposerActionButton();
                     if (conversation.length === 0) renderConversation(false);
                 } else if (snap.loading) {
                     setStatus(`AUTO-MOUNTING ${snap.loading_model || "MODEL"}...`, "var(--warn)");
                 } else {
-                    setStatus("NO MODEL MOUNTED", "#888");
+                    setStatus("NO MODEL MOUNTED", "var(--muted)");
                 }
             };
             applyStatusSnapshot(st);

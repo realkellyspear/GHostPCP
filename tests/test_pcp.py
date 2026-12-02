@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -638,9 +639,43 @@ class GHostPCPTests(unittest.TestCase):
             'id="memories-modal"',
             'id="mmproj-select"',
             'id="model-downloader-section"',
+            'id="hf-search-results"',
             'id="telemetry-pill"',
+            'id="side-rail"',
+            'id="rail-toggle-btn"',
+            'id="mobile-menu-button"',
+            'id="fact-save-btn"',
+            'id="fact-cancel-btn"',
+            'id="ghost-context-menu"',
+            'id="nav-profile-button"',
+            'id="nav-app-settings-button"',
+            'id="nav-info-button"',
+            'id="profile-modal"',
+            'id="app-settings-modal"',
+            'id="info-modal"',
+            'id="ui-theme-select"',
+            'id="ui-icon-style-select"',
+            'id="default-user-name-input"',
+            'id="dry-multiplier"',
+            'id="dry-val"',
+            'id="config-rag-toggle"',
+            'id="config-prompts-toggle"',
+            'id="system-prompt-enabled"',
+            'id="grounding-mode-badge"',
+            'Zero citations or document labels.',
+            'wilde-neon',
+            'phosphor-terminal',
+            'velvet-crimson',
+            'paper-daylight',
+            'maxlength="500"',
         ):
             self.assertIn(control_id, html)
+
+        self.assertNotIn('id="edit-persona-continuity"', html)
+        markup_only = html.split("<script>", 1)[0]
+        dom_ids = re.findall(r'\bid="([^"]+)"', markup_only)
+        duplicate_ids = sorted({item for item in dom_ids if dom_ids.count(item) > 1})
+        self.assertEqual(duplicate_ids, [])
 
         self.assertIn("isUser && isGenerating && idx === activeUserIndex", html)
         self.assertNotIn("if (!isUser && isGenerating && idx === streamingIndex) {\n                    actions.classList.add", html)
@@ -687,19 +722,44 @@ class GHostPCPTests(unittest.TestCase):
             "removeChatAttachment",
             "formatUserMessageHtml",
             "toggleWebAccess",
+            "syncGroundingToggles",
             "toggleVoiceDictation",
             "openMemoriesModal",
             "closeMemoriesModal",
             "savePersonaFact",
+            "startEditPersonaFact",
+            "cancelEditPersonaFact",
+            "toggleSideRail",
+            "openMobileNav",
+            "closeMobileNav",
+            "updateComposerActionButton",
+            "handleSendOrStop",
+            "initDesktopContextMenu",
             "exportPersonaBundle",
             "handleImportPersonaBundle",
             "fetchModelCatalog",
+            "searchOrListHfModels",
+            "applyThemeAndIcons",
+            "openProfileModal",
+            "closeProfileModal",
+            "saveProfileModal",
+            "applyUserProfileToAllPersonas",
+            "openAppSettingsModal",
+            "closeAppSettingsModal",
+            "saveAppSettingsAndClose",
+            "openInfoModal",
+            "closeInfoModal",
             "initialize",
         )
         for fn_name in required_functions:
             self.assertRegex(html, rf"(?:async\s+)?function\s+{fn_name}\s*\(")
 
+        for rel_asset in re.findall(r'/assets/([A-Za-z0-9_.-]+\.png)', html):
+            self.assertTrue((ROOT / "assets" / rel_asset).is_file(), f"Missing asset: {rel_asset}")
+
         self.assertNotIn('id="tab-lan"', html)
+        self.assertNotIn("Tailscale", html)
+        self.assertIn("data:image/svg+xml;charset=utf-8,", html)
         self.assertIn("visibilitychange", html)
         self.assertIn('"/chat/history"', html)
         self.assertIn('id="cancel-ingest-btn"', html)
@@ -707,7 +767,9 @@ class GHostPCPTests(unittest.TestCase):
         self.assertIn("30 minutes or more", html)
         self.assertIn("${API}/chat/completions", html)
         self.assertNotIn("${API}/chat/completions/stream", html)
-        self.assertNotIn("OneDrive", (ROOT / "ghost_pcp.py").read_text(encoding="utf-8"))
+        py_src = (ROOT / "ghost_pcp.py").read_text(encoding="utf-8")
+        self.assertNotIn("OneDrive", py_src)
+        self.assertIn("text_select=True", py_src)
 
     def test_ingest_cancel_and_resumable_checkpoint(self):
         import ghost_pcp
@@ -917,17 +979,19 @@ class GHostPCPTests(unittest.TestCase):
             ).encode("latin-1")
             return header + b"".join(objs) + b"".join(xref) + trailer
 
-        # 1. Hidden & strengthened built-in system prompt + custom prefix preservation
+        # 1. Hidden & streamlined built-in system prompt + custom prefix preservation
         self.assertEqual(ghost_pcp.DEFAULT_SETTINGS["system_prompt"], "")
-        self.assertIn("STRICT SOURCE-TRUTH RULES", persona.SYSTEM_PROMPT)
-        self.assertIn("any attached files in the conversation", persona.SYSTEM_PROMPT)
+        self.assertIn("SOURCE-TRUTH RULES:", persona.SYSTEM_PROMPT)
+        self.assertIn("attached files", persona.SYSTEM_PROMPT)
+        self.assertLess(len(persona.SYSTEM_PROMPT), 900)
 
         custom_prefix = "You are Max Orion Wilde."
         legacy_combined = f"{custom_prefix}\n\n{persona.LEGACY_SYSTEM_PROMPT_MARKER}\n\nCRITICAL ANTI-HALLUCINATION RULES:\nold text"
         self.assertEqual(persona.strip_builtin_system_prompt(legacy_combined), custom_prefix)
         effective = ghost_pcp._build_effective_system_prompt(custom_prefix)
         self.assertTrue(effective.startswith(custom_prefix))
-        self.assertIn("STRICT SOURCE-TRUTH RULES", effective)
+        self.assertIn("SOURCE-TRUTH RULES:", effective)
+        self.assertEqual(persona.strip_builtin_system_prompt(effective), custom_prefix)
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -956,7 +1020,7 @@ class GHostPCPTests(unittest.TestCase):
                     ghost_pcp.PCP_INDEX = orig_idx
                 self.assertEqual(prepared[0]["role"], "system")
                 self.assertIn(custom_prefix, prepared[0]["content"])
-                self.assertIn("STRICT SOURCE-TRUTH RULES", prepared[0]["content"])
+                self.assertIn("SOURCE-TRUTH RULES:", prepared[0]["content"])
 
             # 2. PDF + TXT extraction & ingest_files + incremental vector reuse
             pdf_bytes = build_minimal_pdf("Hello PDF memory from The Motel draft.")
@@ -1697,7 +1761,7 @@ class GHostPCPTests(unittest.TestCase):
                     pid = created.json()["persona"]["id"]
                     pdir = data_dir / "personas" / pid
 
-                    # 1. Core Facts with alias ("my brother" -> Jordan)
+                    # 1. Core Facts with alias ("my brother" -> Jordan), plus in-place PUT edit
                     fact_res = client.post(
                         f"/v1/personas/{pid}/facts",
                         json={
@@ -1709,6 +1773,28 @@ class GHostPCPTests(unittest.TestCase):
                         },
                     )
                     self.assertEqual(fact_res.status_code, 200)
+                    fid = fact_res.json()["fact"]["id"]
+
+                    edit_res = client.put(
+                        f"/v1/personas/{pid}/facts/{fid}",
+                        json={
+                            "subject": "Jordan",
+                            "aliases": ["my brother", "sibling", "Jordy"],
+                            "category": "person",
+                            "fact": "Jordan owns a specialty coffee roastery in Portland.",
+                            "pinned": True,
+                        },
+                    )
+                    self.assertEqual(edit_res.status_code, 200)
+                    self.assertEqual(edit_res.json()["fact"]["id"], fid)
+                    self.assertIn("specialty coffee roastery", edit_res.json()["fact"]["fact"])
+                    self.assertEqual(len(edit_res.json()["facts"]), 1)
+
+                    missing_edit = client.put(
+                        f"/v1/personas/{pid}/facts/missing-fact-id",
+                        json={"subject": "X", "aliases": [], "category": "general", "fact": "Y", "pinned": True},
+                    )
+                    self.assertEqual(missing_edit.status_code, 404)
 
                     # Indirect query mentioning "my brother" (not "Jordan") injects Jordan's fact cleanly
                     req = ghost_pcp.ChatRequest(
@@ -1718,7 +1804,7 @@ class GHostPCPTests(unittest.TestCase):
                     )
                     prepared, _ = ghost_pcp._prepare_pcp_messages(req)
                     self.assertIn("CORE FACTS & RELATIONSHIPS:", prepared[0]["content"])
-                    self.assertIn("Jordan runs a coffee roastery in Portland.", prepared[0]["content"])
+                    self.assertIn("Jordan owns a specialty coffee roastery in Portland.", prepared[0]["content"])
 
                     # 2. Save thread snapshot, then save-session with deterministic continuity capture
                     th_save = client.post(
@@ -2346,7 +2432,23 @@ class GHostPCPTests(unittest.TestCase):
             sys_prompt = prepared[0]["content"]
             self.assertIn("TEMPORAL ANCHOR:\nCurrent local date:", sys_prompt)
             self.assertIn("ARCHIVE EXCERPTS:\n[Memory timing:", sys_prompt)
-            self.assertLess(sys_prompt.index("STRICT SOURCE-TRUTH RULES"), sys_prompt.index("TEMPORAL ANCHOR:"))
+            self.assertLess(sys_prompt.index("SOURCE-TRUTH RULES:"), sys_prompt.index("TEMPORAL ANCHOR:"))
+
+            # Micro-greeting on Turn 1 skips heavy archive excerpts while keeping temporal/core grounding
+            ghost_pcp.PCP_INDEX = idx
+            try:
+                with patch.object(ghost_pcp, "PCP_DATA_DIR", pdir), patch.object(
+                    ghost_pcp, "SETTINGS_PATH", Path(tmp2) / "settings.json"
+                ):
+                    greet_req = ghost_pcp.ChatRequest(
+                        model="Qwen3-14B-Q5_K_M.gguf",
+                        messages=[ghost_pcp.Message(role="user", content="hey")],
+                        use_pcp=True,
+                    )
+                    greet_prep, _ = ghost_pcp._prepare_pcp_messages(greet_req)
+                    self.assertNotIn("ARCHIVE EXCERPTS:", greet_prep[0]["content"])
+            finally:
+                ghost_pcp.PCP_INDEX = orig_idx
 
     def test_universal_preflight_ssm_swa_split_vram_credit_and_scan(self):
         import ghost_pcp
@@ -2396,6 +2498,30 @@ class GHostPCPTests(unittest.TestCase):
                 write_tiny_gguf(mdir / "big-00002-of-00002.gguf", "qwen3", 4)
                 (mdir / "not-a-model.gguf").write_text("renamed txt file", encoding="utf-8")
 
+                # Gemma 4 style per-layer array metadata + SWA pattern + k-eq-v global layer
+                gw = GGUFWriter(str(mdir / "gemma4-12b.gguf"), "gemma4")
+                gw.add_block_count(6)
+                gw.add_embedding_length(512)
+                gw.add_head_count(8)
+                gw.add_array("gemma4.attention.head_count_kv", [8, 8, 8, 8, 8, 1])
+                gw.add_array("gemma4.attention.sliding_window_pattern", [True, True, True, True, True, False])
+                gw.add_key_length(512)
+                gw.add_value_length(512)
+                gw.add_uint32("gemma4.attention.key_length_swa", 256)
+                gw.add_uint32("gemma4.attention.value_length_swa", 256)
+                gw.add_uint32("gemma4.attention.sliding_window", 1024)
+                gw.add_uint32("gemma4.attention.shared_kv_layers", 0)
+                gw.add_file_type(15)
+                gw.add_tensor("token_embd.weight", np.zeros((16, 16), dtype=np.float32))
+                for i in range(6):
+                    gw.add_tensor(f"blk.{i}.attn_k.weight", np.zeros((16, 16), dtype=np.float32))
+                    if i != 5:
+                        gw.add_tensor(f"blk.{i}.attn_v.weight", np.zeros((16, 16), dtype=np.float32))
+                gw.write_header_to_file()
+                gw.write_kv_data_to_file()
+                gw.write_tensors_to_file()
+                gw.close()
+
                 gpu_mock = [{"name": "Mock GPU 12G", "total_bytes": 12 * 1024**3, "free_bytes": 10 * 1024**3}]
                 with patch.object(ghost_pcp, "MODEL_DIR", mdir), patch.object(
                     ghost_pcp, "BACKEND_NAME", "cuda"
@@ -2406,6 +2532,12 @@ class GHostPCPTests(unittest.TestCase):
                     self.assertEqual(scanned["big-00001-of-00002.gguf"]["part_count"], 2)
                     self.assertFalse(scanned["not-a-model.gguf"]["valid_gguf"])
                     self.assertTrue(scanned["hybrid-ssm.gguf"]["valid_gguf"])
+
+                    g4_plan = ghost_pcp.preflight_model("gemma4-12b.gguf", 8192)
+                    self.assertEqual(g4_plan["architecture"], "gemma4")
+                    self.assertEqual(g4_plan["attention_layers"], 6)
+                    self.assertEqual(g4_plan["n_gpu_layers"], 6)
+                    self.assertIn("per_layer_swa_kv", g4_plan["kv_method"])
 
                     ssm_plan = ghost_pcp.preflight_model("hybrid-ssm.gguf", 8192)
                     self.assertEqual(ssm_plan["n_gpu_layers"], 8)
@@ -2660,6 +2792,523 @@ class GHostPCPTests(unittest.TestCase):
             ghost_pcp.STATE.loaded_gpu_layers = orig_gpu
             ghost_pcp.STATE.loaded_context_size = orig_ctx
             ghost_pcp.STATE.auto_archived_signatures = orig_sigs
+
+    def test_info_theme_settings_bulk_profile_apply_and_prompt_caps(self):
+        import ghost_pcp
+        import persona
+
+        # 1. Prompt prefix hard-caps long never_forget & notes at 600 chars
+        long_anchor = "A" * 900
+        long_notes = "B" * 900
+        prefix = persona.build_persona_prompt_prefix(
+            name="Orion",
+            never_forget=long_anchor,
+            notes=long_notes,
+        )
+        self.assertIn("A" * 600, prefix)
+        self.assertNotIn("A" * 601, prefix)
+        self.assertIn("B" * 600, prefix)
+        self.assertNotIn("B" * 601, prefix)
+
+        headers = {"Authorization": f"Bearer {ghost_pcp.PAIRING_TOKEN}"} if ghost_pcp.PAIRING_TOKEN else {}
+        client = TestClient(ghost_pcp.app)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            pdir = root / "pcp_data"
+            mdir = root / "ghost_models"
+            pdir.mkdir(parents=True, exist_ok=True)
+            mdir.mkdir(parents=True, exist_ok=True)
+            settings_file = root / "ghost_pcp_settings.json"
+            orig_idx = ghost_pcp.PCP_INDEX
+            try:
+                ghost_pcp.PCP_INDEX = None
+                with patch.object(ghost_pcp, "PCP_DATA_DIR", pdir), patch.object(
+                    ghost_pcp, "MODEL_DIR", mdir
+                ), patch.object(ghost_pcp, "SETTINGS_PATH", settings_file), patch.object(
+                    ghost_pcp, "PCPIndex", lambda d, **kw: PCPIndex(d, cache_dir=d, model=FakeEmbedder(), cache_only=kw.get("cache_only", False))
+                ):
+                    # 2. /v1/info reports version, backend, and local paths
+                    info_resp = client.get("/v1/info", headers=headers)
+                    self.assertEqual(info_resp.status_code, 200)
+                    info_data = info_resp.json()
+                    self.assertEqual(info_data["version"], ghost_pcp.APP_VERSION)
+                    self.assertEqual(info_data["publisher"], "Wilde Mind Press")
+                    self.assertEqual(info_data["website_url"], "https://ghost.wildemindpress.com")
+                    self.assertEqual(info_data["contact_email"], "info@wildemindpress.com")
+                    for info_key in ("python_version", "physical_cores", "is_frozen", "resident_model", "paths"):
+                        self.assertIn(info_key, info_data)
+                    for key in ("app_dir", "model_dir", "pcp_data_dir", "piper_dir", "stt_dir", "settings_path", "log_path"):
+                        self.assertIn(key, info_data["paths"])
+                    html_src = (ROOT / "ghost_pcp.html").read_text(encoding="utf-8")
+                    self.assertIn("info.python_version", html_src)
+                    self.assertIn("info.resident_model", html_src)
+                    readme_src = (ROOT / "README.md").read_text(encoding="utf-8")
+                    for wmp_token in ("Wilde Mind Press", "https://ghost.wildemindpress.com", "info@wildemindpress.com"):
+                        self.assertIn(wmp_token, html_src)
+                        self.assertIn(wmp_token, readme_src)
+
+                    # 3. Settings persist ui_theme, ui_icon_style, default_user_name
+                    cur = client.get("/v1/settings", headers=headers).json()
+                    cur.update({
+                        "ui_theme": "phosphor-terminal",
+                        "ui_icon_style": "minimal",
+                        "default_user_name": "Kelly",
+                    })
+                    post_resp = client.post("/v1/settings", json=cur, headers=headers)
+                    self.assertEqual(post_resp.status_code, 200)
+                    saved = client.get("/v1/settings", headers=headers).json()
+                    self.assertEqual(saved["ui_theme"], "phosphor-terminal")
+                    self.assertEqual(saved["ui_icon_style"], "minimal")
+                    self.assertEqual(saved["default_user_name"], "Kelly")
+
+                    # 4. Create two personas (one without user_name), verify default_user_name fallback, then bulk-apply
+                    p1 = client.post("/v1/personas", json={"name": "Orion", "user_name": "", "activate": True}, headers=headers).json()["persona"]
+                    p2 = client.post("/v1/personas", json={"name": "Nova", "user_name": "OldName", "activate": False}, headers=headers).json()["persona"]
+
+                    prepared, _ = ghost_pcp._prepare_pcp_messages(
+                        ghost_pcp.ChatRequest(model="test.gguf", messages=[{"role": "user", "content": "check"}], use_pcp=False)
+                    )
+                    sys_msg = prepared[0]["content"]
+                    self.assertIn("Kelly", sys_msg)
+
+                    bulk = client.post(
+                        "/v1/personas/apply-profile",
+                        json={
+                            "user_name": "Capt. Kelly",
+                            "tts_voice": "kara",
+                            "preferred_model": "model-x.gguf",
+                            "apply_user_name": True,
+                            "apply_voice": True,
+                            "apply_model": True,
+                        },
+                        headers=headers,
+                    )
+                    self.assertEqual(bulk.status_code, 200)
+                    self.assertEqual(bulk.json()["updated_count"], 2)
+                    listed = {p["id"]: p for p in client.get("/v1/personas", headers=headers).json()["personas"]}
+                    for pid in (p1["id"], p2["id"]):
+                        self.assertEqual(listed[pid]["user_name"], "Capt. Kelly")
+                        self.assertEqual(listed[pid]["tts_voice"], "kara")
+                        self.assertEqual(listed[pid]["preferred_model"], "model-x.gguf")
+            finally:
+                ghost_pcp.PCP_INDEX = orig_idx
+
+    def test_dry_sampler_settings_and_chain_order(self):
+        import ghost_pcp
+
+        self.assertEqual(ghost_pcp.DEFAULT_SETTINGS["dry_multiplier"], 0.0)
+        self.assertEqual(ghost_pcp.LoaderSettings(dry_multiplier=0.8).dry_multiplier, 0.8)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+            ghost_pcp, "SETTINGS_PATH", Path(tmp) / "settings.json"
+        ):
+            settings_path = Path(tmp) / "settings.json"
+            settings_path.write_text(json.dumps({"dry_multiplier": 0.8}), encoding="utf-8")
+
+            req_default = ghost_pcp.ChatRequest(
+                model="test-model",
+                messages=[{"role": "user", "content": "hello"}],
+            )
+            args_default = ghost_pcp._chat_completion_args(req_default, req_default.messages)
+            for key in ("dry_multiplier", "dry_base", "dry_allowed_length", "dry_penalty_last_n", "dry_sequence_breakers"):
+                self.assertNotIn(key, args_default)
+            self.assertEqual(
+                ghost_pcp.STATE.active_dry_config,
+                {
+                    "dry_multiplier": 0.8,
+                    "dry_base": ghost_pcp.DRY_DEFAULT_BASE,
+                    "dry_allowed_length": ghost_pcp.DRY_DEFAULT_ALLOWED_LENGTH,
+                    "dry_penalty_last_n": ghost_pcp.DRY_DEFAULT_PENALTY_LAST_N,
+                    "dry_sequence_breakers": list(ghost_pcp.DRY_DEFAULT_SEQUENCE_BREAKERS),
+                },
+            )
+
+            req_override = ghost_pcp.ChatRequest(
+                model="test-model",
+                messages=[{"role": "user", "content": "hello"}],
+                dry_multiplier=1.25,
+                dry_base=2.0,
+                dry_allowed_length=3,
+                dry_penalty_last_n=512,
+                dry_sequence_breakers=["\n", ":"],
+            )
+            args_override = ghost_pcp._chat_completion_args(req_override, req_override.messages)
+            self.assertNotIn("dry_multiplier", args_override)
+            self.assertEqual(
+                ghost_pcp.STATE.active_dry_config,
+                {
+                    "dry_multiplier": 1.25,
+                    "dry_base": 2.0,
+                    "dry_allowed_length": 3,
+                    "dry_penalty_last_n": 512,
+                    "dry_sequence_breakers": ["\n", ":"],
+                },
+            )
+
+            req_off = ghost_pcp.ChatRequest(
+                model="test-model",
+                messages=[{"role": "user", "content": "hello"}],
+                dry_multiplier=0.0,
+            )
+            ghost_pcp._chat_completion_args(req_off, req_off.messages)
+            self.assertIsNone(ghost_pcp.STATE.active_dry_config)
+
+        calls: List[Tuple[str, Any]] = []
+
+        class FakeSampler:
+            def add_dry(self, model, dry_multiplier, dry_base, dry_allowed_length, dry_penalty_last_n, seq_breakers):
+                calls.append(("add_dry", (model, dry_multiplier, dry_base, dry_allowed_length, dry_penalty_last_n, seq_breakers)))
+
+            def add_penalties(self, **kwargs):
+                calls.append(("add_penalties", kwargs))
+
+            def add_grammar(self, model, grammar):
+                calls.append(("add_grammar", (model, grammar)))
+
+            def add_top_k(self, k):
+                calls.append(("add_top_k", k))
+
+            def add_typical(self, p, min_keep=1):
+                calls.append(("add_typical", (p, min_keep)))
+
+            def add_min_p(self, p, min_keep=1):
+                calls.append(("add_min_p", (p, min_keep)))
+
+            def add_top_p(self, p, min_keep=1):
+                calls.append(("add_top_p", (p, min_keep)))
+
+            def add_temp(self, temp):
+                calls.append(("add_temp", temp))
+
+            def add_dist(self, seed):
+                calls.append(("add_dist", seed))
+
+            def add_greedy(self):
+                calls.append(("add_greedy", None))
+
+            def add_mirostat(self, *a):
+                calls.append(("add_mirostat", a))
+
+            def add_mirostat_v2(self, *a):
+                calls.append(("add_mirostat_v2", a))
+
+            def add_custom(self, fn):
+                calls.append(("add_custom", fn))
+
+            def accept(self, tok):
+                calls.append(("accept", tok))
+
+        class FakeLLM:
+            _model = object()
+            _n_vocab = 32000
+            last_n_tokens_size = 1024
+            _seed = 12345
+            _input_ids = []
+
+            def orig_init(
+                self,
+                top_k=40,
+                top_p=0.95,
+                min_p=0.05,
+                typical_p=1.0,
+                temp=0.80,
+                repeat_penalty=1.0,
+                frequency_penalty=0.0,
+                presence_penalty=0.0,
+                tfs_z=1.0,
+                mirostat_mode=0,
+                mirostat_eta=0.1,
+                mirostat_tau=5.0,
+                penalize_nl=True,
+                logits_processor=None,
+                grammar=None,
+            ):
+                calls.append(("orig_init", temp))
+                return FakeSampler()
+
+        fake_llm = FakeLLM()
+        off_sampler = ghost_pcp._build_sampler_with_dry(
+            fake_llm,
+            fake_llm.orig_init,
+            None,
+            [11, 22],
+            temp=0.7,
+        )
+        self.assertIsInstance(off_sampler, FakeSampler)
+        self.assertEqual([c[0] for c in calls], ["orig_init", "accept", "accept"])
+
+        calls.clear()
+        with patch("llama_cpp._internals.LlamaSampler", FakeSampler):
+            dry_sampler = ghost_pcp._build_sampler_with_dry(
+                fake_llm,
+                fake_llm.orig_init,
+                {
+                    "dry_multiplier": 0.8,
+                    "dry_base": 1.75,
+                    "dry_allowed_length": 2,
+                    "dry_penalty_last_n": 1024,
+                    "dry_sequence_breakers": ["\n", ":", "{", "}"],
+                },
+                [99],
+                top_k=64,
+                min_p=0.08,
+                top_p=0.95,
+                temp=1.0,
+            )
+        self.assertIsInstance(dry_sampler, FakeSampler)
+        op_names = [c[0] for c in calls]
+        self.assertEqual(
+            op_names,
+            [
+                "add_dry",
+                "add_penalties",
+                "add_top_k",
+                "add_typical",
+                "add_min_p",
+                "add_top_p",
+                "add_temp",
+                "add_dist",
+                "accept",
+            ],
+        )
+        self.assertEqual(calls[0][1][1:], (0.8, 1.75, 2, 1024, ["\n", ":", "{", "}"]))
+        self.assertEqual(calls[-1], ("accept", 99))
+
+    def test_rag_and_system_prompt_toggles_isolation(self):
+        import ghost_pcp
+
+        self.assertTrue(ghost_pcp.DEFAULT_SETTINGS["system_prompt_enabled"])
+        self.assertFalse(ghost_pcp.LoaderSettings(system_prompt_enabled=False, pcp_enabled=False).system_prompt_enabled)
+
+        class FakeIndex:
+            ready = True
+
+            def __init__(self, data_dir: Path):
+                self.data_dir = data_dir
+
+            def search_formatted(self, query: str, limit: int = 4):
+                return ["[Memory timing: Yesterday] USER: test\nASSISTANT: remembered fact from archive"]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pdir = root / "pcp_data"
+            persona_dir = pdir / "personas" / "max"
+            persona_dir.mkdir(parents=True, exist_ok=True)
+            (pdir / "personas.json").write_text(
+                json.dumps({
+                    "active_persona_id": "max",
+                    "personas": [{
+                        "id": "max",
+                        "name": "MAX",
+                        "folder": "personas/max",
+                        "user_name": "Kelly",
+                        "never_forget": "Never forget secret anchor.",
+                        "notes": "Custom persona notes.",
+                        "continuity_notes": "Last chat continuity note.",
+                    }],
+                }),
+                encoding="utf-8",
+            )
+            (persona_dir / "facts.json").write_text(
+                json.dumps([{"subject": "Dog", "fact": "Named Comet", "aliases": "pet", "pinned": True}]),
+                encoding="utf-8",
+            )
+            settings_file = root / "settings.json"
+            settings_file.write_text(
+                json.dumps({"system_prompt": "External custom instruction."}),
+                encoding="utf-8",
+            )
+
+            orig_idx = ghost_pcp.PCP_INDEX
+            try:
+                ghost_pcp.PCP_INDEX = FakeIndex(persona_dir)
+                with patch.object(ghost_pcp, "PCP_DATA_DIR", pdir), patch.object(
+                    ghost_pcp, "SETTINGS_PATH", settings_file
+                ):
+                    # 1. Both OFF: pure raw weights test (no system prompt, no facts, no temporal anchor, no RAG)
+                    raw_msgs, _ = ghost_pcp._prepare_pcp_messages(
+                        ghost_pcp.ChatRequest(
+                            model="test-model",
+                            messages=[
+                                {"role": "system", "content": "Incoming external system prompt"},
+                                {"role": "user", "content": "Hey MAX, tell me about Comet."},
+                            ],
+                            use_pcp=False,
+                            use_system_prompt=False,
+                        )
+                    )
+                    self.assertEqual(len(raw_msgs), 1)
+                    self.assertEqual(raw_msgs[0]["role"], "user")
+                    self.assertEqual(raw_msgs[0]["content"], "Hey MAX, tell me about Comet.")
+                    self.assertFalse(ghost_pcp.STATE.last_turn_meta["use_pcp"])
+                    self.assertFalse(ghost_pcp.STATE.last_turn_meta["use_system_prompt"])
+
+                    # 2. RAG ON + System Prompts OFF: only ARCHIVE EXCERPTS without persona/rules/facts
+                    rag_only_msgs, _ = ghost_pcp._prepare_pcp_messages(
+                        ghost_pcp.ChatRequest(
+                            model="test-model",
+                            messages=[{"role": "user", "content": "Hey MAX, tell me about Comet."}],
+                            use_pcp=True,
+                            use_system_prompt=False,
+                        )
+                    )
+                    self.assertEqual(rag_only_msgs[0]["role"], "system")
+                    sys_rag_only = rag_only_msgs[0]["content"]
+                    self.assertIn("ARCHIVE EXCERPTS:", sys_rag_only)
+                    self.assertIn("remembered fact from archive", sys_rag_only)
+                    self.assertNotIn("SOURCE-TRUTH RULES", sys_rag_only)
+                    self.assertNotIn("CORE FACTS", sys_rag_only)
+                    self.assertNotIn("TEMPORAL ANCHOR", sys_rag_only)
+                    self.assertNotIn("Your name is MAX", sys_rag_only)
+
+                    # 3. RAG OFF + System Prompts ON: persona/facts/rules present, no ARCHIVE EXCERPTS
+                    prompt_only_msgs, _ = ghost_pcp._prepare_pcp_messages(
+                        ghost_pcp.ChatRequest(
+                            model="test-model",
+                            messages=[{"role": "user", "content": "Hey MAX, tell me about Comet."}],
+                            use_pcp=False,
+                            use_system_prompt=True,
+                        )
+                    )
+                    sys_prompt_only = prompt_only_msgs[0]["content"]
+                    self.assertIn("Your name is MAX", sys_prompt_only)
+                    self.assertIn("CORE FACTS & RELATIONSHIPS:", sys_prompt_only)
+                    self.assertIn("TEMPORAL ANCHOR:", sys_prompt_only)
+                    self.assertNotIn("ARCHIVE EXCERPTS:", sys_prompt_only)
+            finally:
+                ghost_pcp.PCP_INDEX = orig_idx
+
+    def test_start_cloudflare_tunnel_uses_devnull_and_reports_early_exit(self):
+        import ghost_pcp
+        import io
+        import time
+
+        recorded_kwargs: Dict[str, Any] = {}
+
+        class FakeProc:
+            def __init__(self, lines: List[str], returncode: Optional[int]):
+                self.stdout = io.StringIO("".join(lines))
+                self._rc = returncode
+
+            def poll(self):
+                return self._rc
+
+            def wait(self, timeout=None):
+                return self._rc
+
+        def wait_for_tunnel_idle(timeout=2.0):
+            deadline = time.time() + timeout
+            while ghost_pcp.TUNNEL_STATE.starting and time.time() < deadline:
+                time.sleep(0.01)
+
+        orig_proc = ghost_pcp.TUNNEL_STATE.process
+        orig_url = ghost_pcp.TUNNEL_STATE.public_url
+        orig_err = ghost_pcp.TUNNEL_STATE.error
+        orig_starting = ghost_pcp.TUNNEL_STATE.starting
+        try:
+            # 1. Early exit without URL must capture exit code and detail in TUNNEL_STATE.error
+            ghost_pcp.TUNNEL_STATE.process = None
+            ghost_pcp.TUNNEL_STATE.public_url = None
+            ghost_pcp.TUNNEL_STATE.error = None
+            ghost_pcp.TUNNEL_STATE.starting = False
+
+            def fake_popen_fail(cmd, **kwargs):
+                recorded_kwargs.clear()
+                recorded_kwargs.update(kwargs)
+                return FakeProc(["ERR failed to connect to edge\n"], returncode=1)
+
+            with patch.object(ghost_pcp, "_find_or_download_cloudflared", return_value=Path("cloudflared.exe")), patch.object(
+                ghost_pcp.subprocess, "Popen", side_effect=fake_popen_fail
+            ):
+                ghost_pcp.start_cloudflare_tunnel()
+                wait_for_tunnel_idle()
+
+            self.assertEqual(recorded_kwargs.get("stdin"), ghost_pcp.subprocess.DEVNULL)
+            self.assertEqual(recorded_kwargs.get("bufsize"), 1)
+            self.assertIsNone(ghost_pcp.TUNNEL_STATE.public_url)
+            self.assertIn("code 1", ghost_pcp.TUNNEL_STATE.error or "")
+            self.assertIn("ERR failed to connect to edge", ghost_pcp.TUNNEL_STATE.error or "")
+
+            # 2. Successful URL line clears starting and records public_url
+            ghost_pcp.TUNNEL_STATE.process = None
+            ghost_pcp.TUNNEL_STATE.public_url = None
+            ghost_pcp.TUNNEL_STATE.error = None
+            ghost_pcp.TUNNEL_STATE.starting = False
+
+            def fake_popen_ok(cmd, **kwargs):
+                return FakeProc(
+                    ["INF | https://sample-ghost-tunnel.trycloudflare.com |\n"],
+                    returncode=None,
+                )
+
+            with patch.object(ghost_pcp, "_find_or_download_cloudflared", return_value=Path("cloudflared.exe")), patch.object(
+                ghost_pcp.subprocess, "Popen", side_effect=fake_popen_ok
+            ):
+                ghost_pcp.start_cloudflare_tunnel()
+                wait_for_tunnel_idle()
+
+            self.assertEqual(ghost_pcp.TUNNEL_STATE.public_url, "https://sample-ghost-tunnel.trycloudflare.com")
+            self.assertIsNone(ghost_pcp.TUNNEL_STATE.error)
+        finally:
+            ghost_pcp.TUNNEL_STATE.process = orig_proc
+            ghost_pcp.TUNNEL_STATE.public_url = orig_url
+            ghost_pcp.TUNNEL_STATE.error = orig_err
+            ghost_pcp.TUNNEL_STATE.starting = orig_starting
+
+    def test_hf_model_search_keyword_and_quant_fallback(self):
+        import ghost_pcp
+        import requests
+        from fastapi.testclient import TestClient
+
+        headers = {"Authorization": f"Bearer {ghost_pcp.PAIRING_TOKEN}"} if ghost_pcp.PAIRING_TOKEN else {}
+        client = TestClient(ghost_pcp.app)
+
+        seen_terms: List[str] = []
+
+        class FakeResp:
+            def __init__(self, payload):
+                self._payload = payload
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return self._payload
+
+        def fake_get(url, params=None, **kwargs):
+            term = str((params or {}).get("search") or "")
+            seen_terms.append(term)
+            if term == "gemma-4-12b-heretic-q6":
+                return FakeResp([
+                    {"id": "hjhfgfxj/gemma-4-12B-it-heretic-v1-Q6_K-GGUF", "downloads": 165, "likes": 0, "private": False},
+                ])
+            return FakeResp([
+                {"id": "culturerevolt/gemma-4-12b-heretic-abliterated-GGUF", "downloads": 153662, "likes": 108, "private": False},
+                {"id": "secret/private-repo", "downloads": 999999, "likes": 999, "private": True},
+                {"id": "hjhfgfxj/gemma-4-12B-it-heretic-v1-Q6_K-GGUF", "downloads": 165, "likes": 0, "private": False},
+                {"id": "igorls/gemma-4-12B-it-heretic-GGUF", "downloads": 26601, "likes": 83, "private": False},
+            ])
+
+        with patch.object(requests, "get", side_effect=fake_get):
+            bad_resp = client.get("/v1/models/hf-search?q=   ", headers=headers)
+            self.assertEqual(bad_resp.status_code, 400)
+
+            ok_resp = client.get("/v1/models/hf-search?q=gemma-4-12b-heretic-q6", headers=headers)
+            self.assertEqual(ok_resp.status_code, 200)
+            body = ok_resp.json()
+            self.assertEqual(body["preferred_quant"], "q6")
+            self.assertEqual(seen_terms, ["gemma-4-12b-heretic-q6", "gemma 4 12b heretic"])
+            repo_ids = [r["repo_id"] for r in body["results"]]
+            self.assertEqual(
+                repo_ids,
+                [
+                    "culturerevolt/gemma-4-12b-heretic-abliterated-GGUF",
+                    "igorls/gemma-4-12B-it-heretic-GGUF",
+                    "hjhfgfxj/gemma-4-12B-it-heretic-v1-Q6_K-GGUF",
+                ],
+            )
+            self.assertNotIn("secret/private-repo", repo_ids)
 
 
 if __name__ == "__main__":
