@@ -3310,6 +3310,34 @@ class GHostPCPTests(unittest.TestCase):
             )
             self.assertNotIn("secret/private-repo", repo_ids)
 
+    def test_mobile_menu_css_and_hamburger_icon(self):
+        html_text = Path(__file__).resolve().parent.parent.joinpath("ghost_pcp.html").read_text(encoding="utf-8")
+        style_start = html_text.index("<style>") + len("<style>")
+        style_end = html_text.index("</style>")
+        css_text = html_text[style_start:style_end]
+
+        depth = 0
+        for line_no, line in enumerate(css_text.splitlines(), 1):
+            for ch in line:
+                if ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    self.assertGreaterEqual(depth, 0, f"Extra closing brace in <style> at offset line {line_no}")
+        self.assertEqual(depth, 0, "Unbalanced braces in <style>")
+
+        self.assertIn(".mobile-hamburger svg {", css_text)
+        mobile_media_idx = css_text.index("@media (max-width: 760px)")
+        mobile_css = css_text[mobile_media_idx:]
+        self.assertIn(".side-rail:not(.expanded) .rail-label", mobile_css)
+        self.assertIn(".side-rail:not(.expanded) .rail-brand", mobile_css)
+        self.assertIn("display: inline;", mobile_css)
+
+        btn_idx = html_text.index('id="mobile-menu-button"')
+        btn_snippet = html_text[btn_idx:btn_idx + 350]
+        self.assertIn("<svg", btn_snippet)
+        self.assertIn('stroke="currentColor"', btn_snippet)
+
 
 if __name__ == "__main__":
     unittest.main()

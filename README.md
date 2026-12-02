@@ -11,9 +11,7 @@ GHostPCP is a standalone, local-first desktop and mobile-paired AI workbench for
 
 Mount almost any local `.gguf` text or **Vision (`mmproj`)** model on your own GPU or CPU, talk hands-free with zero-VRAM offline voice dictation and local speech output, opt into live **Web Search & URL Reading** only when you flip it on, and pair your phone in seconds from one self-contained executable—no Docker, Python environment, or cloud subscription required.
 
-![GHostPCP desktop interface](GHostPCP%20Promo/screenshots_v1.5.0/ghost_pcp_first_screen.png)
-
-<!-- Optional Demo Video: In GitHub's web editor, drag and drop your short .mp4 walkthrough right here and GitHub will embed a native video player automatically. -->
+![GHostPCP v1.5.0 desktop interface](assets/hero_ghostpcp.png)
 
 ---
 
@@ -64,35 +62,25 @@ Most local AI apps forget everything the moment you close the chat window, or tu
 
 ## See It in Action
 
-**Four Themes & Collapsible Workspace (`Wilde Neon`, `Studio Paper`, `Phosphor & Copper`, `Velvet Nocturne`)**
-
-<img src="GHostPCP%20Promo/screenshots_v1.5.0/themes_showcase.png" alt="GHostPCP themes and collapsible sidebar showcase" width="700">
-
-**Global & Per-AI Profile Editor (No Exports Required)**
-
-<img src="GHostPCP%20Promo/screenshots_v1.5.0/profile_and_personas.png" alt="GHostPCP profile and persona editor" width="700">
-
-**Universal GGUF Engine, Hybrid SSM Preflight & Hugging Face Downloader**
-
-<img src="GHostPCP%20Promo/screenshots_v1.5.0/config_preflight.png" alt="GHostPCP engine preflight and model downloader" width="700">
-
-**Second-Brain Memory Inspector, Core Facts & Threads**
-
-<img src="GHostPCP%20Promo/screenshots_v1.5.0/memories_screen.png" alt="GHostPCP second-brain memory inspector" width="700">
-
-**Universal Archive Import & System Info**
-
-<img src="GHostPCP%20Promo/screenshots_v1.5.0/ingest_screen.png" alt="GHostPCP universal archive import and persona onboarding" width="380"> <img src="GHostPCP%20Promo/screenshots_v1.5.0/info_screen.png" alt="GHostPCP system info and local paths modal" width="380">
-
-**1-Click Cloudflare Quick Tunnel & Live Synced Mobile UI**
-
-<img src="GHostPCP%20Promo/screenshots_v1.5.0/safe_phone_tunnel.png" alt="GHostPCP Cloudflare Quick Tunnel pairing QR" width="600">
-
-<p>
-<img src="GHostPCP%20Promo/screenshots_v1.5.0/pcp_phone.png" alt="GHostPCP mobile synced chat" width="230">
-<img src="GHostPCP%20Promo/screenshots_v1.5.0/pcp_phone_1.png" alt="GHostPCP mobile engine config" width="230">
-<img src="GHostPCP%20Promo/screenshots_v1.5.0/pcp_phone_2.png" alt="GHostPCP mobile archive view" width="230">
+<p align="center">
+  <a href="https://youtu.be/qllan5JFyHU" target="_blank" rel="noopener noreferrer">
+    <img src="https://img.youtube.com/vi/qllan5JFyHU/maxresdefault.jpg" alt="Watch the GHostPCP v1.5.0 demo on YouTube" width="720" style="max-width: 100%;">
+  </a>
+  <br>
+  <a href="https://youtu.be/qllan5JFyHU" target="_blank" rel="noopener noreferrer"><strong>▶ Watch the GHostPCP v1.5.0 Demo on YouTube</strong></a>
 </p>
+
+**Engine & Model Config (`[ CONFIG ]`): Vision (`mmproj`), Gemma 4 Preflight, DRY Anti-Loop & Fine-Tune Toggles**
+
+<img src="assets/engine_config.png" alt="GHostPCP v1.5.0 engine config, Gemma 4 preflight, DRY anti-loop slider, and fine-tune toggles" width="720">
+
+**Synced Mobile Controls (`[ CONFIG ]` on Phone): Samplers, DRY Anti-Loop & Fine-Tune Toggles**
+
+<img src="assets/phone_config.png" alt="GHostPCP v1.5.0 mobile config showing DRY anti-loop penalty and fine-tune toggles" width="320">
+
+**Local Console Boot Banner (Run from Python Source / Headless API)**
+
+<img src="assets/cute_terminal.png" alt="GHostPCP local terminal startup banner" width="640">
 
 ---
 
