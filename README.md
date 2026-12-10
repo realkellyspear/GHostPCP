@@ -5,13 +5,18 @@
 **GPU Hosted Pure Concentrated Personality**  
 *Break Your AI Out of the Cloud and Onto Your Own Hardware*
 
-**By [Wilde Mind Press](https://wildemindpress.com)** · [GHoSt Suite (`ghost.wildemindpress.com`)](https://ghost.wildemindpress.com) · [Latest Windows Release (`GHostPCP-v1.5.0-win64.zip`)](https://github.com/realkellyspear/GHostPCP/releases/latest) · [Contact (`info@wildemindpress.com`)](mailto:info@wildemindpress.com)
+**By [Wilde Mind Press](https://wildemindpress.com)** · [GHoSt Suite (`ghost.wildemindpress.com`)](https://ghost.wildemindpress.com) · [Latest Windows Release (`GHostPCP-v1.6.0-win64.zip`)](https://github.com/realkellyspear/GHostPCP/releases/latest) · [Contact (`info@wildemindpress.com`)](mailto:info@wildemindpress.com)
 
 GHostPCP is a standalone, local-first desktop and mobile-paired AI workbench for Windows—built for anyone who wants private, offline AI that actually remembers your work across sessions. Spin up a dedicated workspace from scratch for a **Coding Partner**, **Author / Writing Assistant**, **Research Aid**, **Daily Private Assistant**, or custom role that builds searchable Markdown memory over time—**or** bring years of exported history from **OpenAI ChatGPT**, **Google Gemini**, **Anthropic Claude**, **xAI Grok**, **Character.AI**, and local documents (`.pdf`, `.txt`, `.md`) to continue an existing AI persona locally.
 
 Mount almost any local `.gguf` text or **Vision (`mmproj`)** model on your own GPU or CPU, talk hands-free with zero-VRAM offline voice dictation and local speech output, opt into live **Web Search & URL Reading** only when you flip it on, and pair your phone in seconds from one self-contained executable—no Docker, Python environment, or cloud subscription required.
 
 ![GHostPCP v1.5.0 desktop interface](assets/hero_ghostpcp.png)
+
+> **Just want to run it on Windows? (No Python, Docker, or coding required)**
+> 1. **[Download the latest Windows app (`GHostPCP` `.zip`)](https://github.com/realkellyspear/GHostPCP/releases/latest)** — unzip and double-click `GHostPCP.exe`.
+> 2. **[Watch the walkthrough on YouTube](https://youtu.be/qllan5JFyHU)** — see setup, RAG memory, and local voice in action.
+> 3. **Migrating a ChatGPT, Gemini, Claude, or Grok archive?** Slice it free at **[ghosted.wildemindpress.com](https://ghosted.wildemindpress.com)** · Read **[The GHOSTED Protocol Preprint (Zenodo)](https://zenodo.org/records/24843399)**.
 
 ---
 
@@ -74,13 +79,13 @@ Most local AI apps forget everything the moment you close the chat window, or tu
 
    </details>
 
-5. **Two-Way Local Voice (`[ MIC ]`, Piper TTS & External OpenAI TTS API) + Phone Tunnel (`[ PHONE ]`)**: Offline zero-VRAM speech dictation, local Piper or external OpenAI-compatible voice output, and 1-click encrypted Cloudflare HTTPS mobile pairing.
+5. **Two-Way Local Voice (`[ MIC ]`, Pocket TTS ONNX & External OpenAI TTS API) + Phone Tunnel (`[ PHONE ]`)**: Offline zero-VRAM speech dictation, CPU neural voice cloning via Kyutai Pocket TTS ONNX (or external OpenAI-compatible TTS), and 1-click encrypted Cloudflare HTTPS mobile pairing.
 
    <details>
    <summary><strong>Voice engines &amp; encrypted mobile pairing details</strong></summary>
 
    - Dictate hands-free offline with **`[ MIC ]`** powered by bundled **Whisper-Base.en int8 ONNX** (`0 GB` GPU VRAM — works with desktop mics via `sounddevice` and HTTPS phone browsers).
-   - Listen to replies using bundled local **Piper ONNX** voices (`Silas`, `Kara`, or any `.onnx` + `.onnx.json` pair in `piper_models/`), or connect an optional external **OpenAI-compatible TTS server** (such as **VoiceStudio** on `http://127.0.0.1:3900`, Kokoro, Qwen3-TTS, or Chatterbox — separate process over HTTP REST).
+   - Listen to replies using built-in **Kyutai Pocket TTS ONNX** (`0 GB` GPU VRAM — bake a custom `.npy` neural voice clone from any clean 5–28s audio sample on CPU into `pocket_models/voices/`), or connect an optional external **OpenAI-compatible TTS server** (such as **VoiceStudio** on `http://127.0.0.1:3900` over HTTP REST). Pocket TTS code is MIT-licensed and weights are CC-BY-4.0 (Kyutai); users are solely responsible for having permission to clone any voice sample they upload.
    - Open **[ PHONE ]** to scan a QR code for live-synced remote mobile chat through a 1-click encrypted Cloudflare HTTPS Quick Tunnel gated by a 192-bit pairing token.
 
    </details>
@@ -130,13 +135,15 @@ GHostPCP/
   pcp_retrieval.py             Hybrid BGE-small-en-v1.5 (Safetensors+NumPy) + BM25 + temporal indexer
   pcp_web.py                   Opt-in web search (DDG/Wikipedia/SearXNG/Brave/Tavily) & SSRF-safe URL reader
   persona.py                   Grounding prefix, core facts/aliases formatter & filter defaults
+  pocket_tts_engine.py         Built-in Kyutai Pocket TTS ONNX voice cloning & synthesis (0 VRAM)
   ghost_pcp.html               Desktop & mobile-responsive UI (Themes, Icons, Vision, Memories, Mic)
   build_pcp.py                 PyInstaller executable + per-backend DLL stager
   package_release.py           Zero-data release zip packager & sample export generator
   tests/test_pcp.py            Automated unit & FastAPI TestClient regression suite
   ghost_models/                Place your local .gguf (single or split) & mmproj vision files here
     README.md
-  piper_models/                Place local Piper TTS voice models here
+  pocket_models/               Kyutai Pocket TTS ONNX graphs & baked custom voice clones (voices/*.npy)
+    README.md
   stt_model/                   Bundled offline Whisper-Base.en int8 ONNX STT model (0 VRAM)
   pcp_data/                    Generated persona folders, ghost_pcp_*.md volumes & embeddings.npz (git-ignored)
   assets/                      App icons and branding assets
@@ -161,18 +168,18 @@ GHostPCP/
 > try the sample in a separate, clean installation.
 
 ### Option A: Download the Standalone Windows Release (Recommended)
-1. Download and extract **[`GHostPCP-v1.5.0-win64.zip` (latest release)](https://github.com/realkellyspear/GHostPCP/releases/latest)** from Releases.
+1. Download and extract **[`GHostPCP-v1.6.0-win64.zip` (latest release)](https://github.com/realkellyspear/GHostPCP/releases/latest)** from Releases.
 2. Double-click **`GHostPCP.exe`** — drop your own `.gguf` (single or split) and optional vision `mmproj*.gguf` files into `ghost_models/`, or download models directly inside **[ CONFIG ] → Get More GGUF Models**.
 3. Pick how you want to start:
    - **Start fresh without exports:** Click **[ PERSONAS ] → + NEW AI PERSONA** (give it any name or job title like *Author*, *Coding Partner*, or *Chatbot*), or just mount a model and chat in the default workspace.
    - **Import existing history:** Drop an export (ChatGPT, Google Gemini Takeout, Claude, Grok, Character.AI, `.pdf`, `.txt`, `.md`, or `sample_chatgpt_export.zip`) into **[ ARCHIVE ]**.
 4. In **[ CONFIG ]**, select your model and click **MOUNT** (on future launches, GHostPCP auto-mounts your active persona's preferred model or last-used model automatically).
-5. Use **[ PROFILE ]** to set your default name or apply preferences across all AI personas, **[ MEMORIES ]** to manage Core Facts / Threads / Markdown volumes, and **[ SETTINGS ]** to pick your theme, icon style, voice engine (`Piper` or external `VoiceStudio`/OpenAI TTS), or live web search options.
+5. Use **[ PROFILE ]** to set your default name or apply preferences across all AI personas, **[ MEMORIES ]** to manage Core Facts / Threads / Markdown volumes, and **[ SETTINGS ]** to pick your theme, icon style, voice engine (`Pocket TTS ONNX` or external `VoiceStudio`/OpenAI TTS), or live web search options.
 6. *(Optional)* Click **[ PHONE ]** and scan the QR code to pair your phone through a 1-click encrypted Cloudflare HTTPS Quick Tunnel.
 7. Responses stream as they are generated. Click **Stop** on the active response (or the red **STOP** composer button) to interrupt generation cleanly.
 
 ### Option B: Run from Python Source
-Install **Python 3.11** (recommended; 3.10–3.12 supported) and dependencies, and supply your own GGUF model (set `GHOST_BACKEND=cuda|vulkan|cpu` to override hardware backend auto-detection, or `GHOST_NO_AUTOLOAD=1` to skip startup auto-mount). The first run may need an internet connection to download the embedding model if not already bundled; model weights and voice files (besides Silas voice and Kara voice) are not included.
+Install **Python 3.11** (recommended; 3.10–3.12 supported) and dependencies, and supply your own GGUF model (set `GHOST_BACKEND=cuda|vulkan|cpu` to override hardware backend auto-detection, or `GHOST_NO_AUTOLOAD=1` to skip startup auto-mount). The first run may need an internet connection to download the embedding or Pocket TTS ONNX assets if not already bundled; GGUF model weights and custom voice `.npy` clones are not included. Users are solely responsible for having permission to clone any voice sample they upload.
 
 ```powershell
 python -m venv .venv

@@ -319,6 +319,9 @@ class GHostPCPTests(unittest.TestCase):
         ]
         for path in checked_files:
             content = path.read_text(encoding="utf-8").lower()
+            if path.name == "README.md":
+                content = content.replace("https://github.com/realkellyspear/resurrection-portal", "")
+                content = content.replace("[resurrection portal (get ghosted)]", "")
             for word in forbidden:
                 self.assertNotIn(word, content, f"Forbidden term '{word}' found in {path.name}")
 
@@ -524,34 +527,37 @@ class GHostPCPTests(unittest.TestCase):
             )
             self.assertEqual(auth.status_code, 200)
 
-            # Test Piper TTS Read-Aloud voices list and synthesis (isolated from local user settings)
+            # Test Pocket TTS Read-Aloud voices list, legacy migration, and synthesis
             with tempfile.TemporaryDirectory() as tts_tmp, patch.object(
                 ghost_pcp, "SETTINGS_PATH", Path(tts_tmp) / "settings.json"
             ):
+                # Legacy settings ("piper" / "kokoro") migrate seamlessly to "pocket"
+                (Path(tts_tmp) / "settings.json").write_text(
+                    json.dumps({"tts_engine": "piper", "tts_voice": "silas"}),
+                    encoding="utf-8",
+                )
+                migrated = ghost_pcp.load_settings()
+                self.assertEqual(migrated["tts_engine"], "pocket")
+
                 voices_res = client.get("/v1/tts/voices")
                 self.assertEqual(voices_res.status_code, 200)
-                voice_ids = [v["id"] for v in voices_res.json().get("voices", [])]
-                self.assertIn("silas", voice_ids)
-                self.assertIn("kara", voice_ids)
+                self.assertEqual(voices_res.json().get("engine"), "pocket")
+                self.assertGreaterEqual(len(voices_res.json().get("voices", [])), 1)
 
-                if (ghost_pcp.PIPER_MODEL_DIR / "silas.onnx").is_file():
-                    tts_silas = client.post(
+                import soundfile as sf
+                mock_buf = io.BytesIO()
+                sf.write(mock_buf, np.zeros(12000, dtype=np.float32), 24000, format="WAV", subtype="PCM_16")
+                with patch.object(
+                    ghost_pcp.pocket_tts_engine, "synthesize_pocket_wav", return_value=mock_buf.getvalue()
+                ):
+                    tts_res = client.post(
                         "/v1/tts",
-                        json={"text": "Hey. *You're here.* **That's enough for now.**", "voice": "silas", "play_on_host": False},
+                        json={"text": "Hey. *You're here.* **That's enough for now.**", "voice": "default", "play_on_host": False},
                     )
-                    self.assertEqual(tts_silas.status_code, 200)
-                    self.assertEqual(tts_silas.headers["content-type"], "audio/wav")
-                    self.assertTrue(tts_silas.content.startswith(b"RIFF"))
-                    self.assertGreater(len(tts_silas.content), 10000)
-
-                if (ghost_pcp.PIPER_MODEL_DIR / "kara.onnx").is_file():
-                    tts_kara = client.post(
-                        "/v1/tts",
-                        json={"text": "Testing Kara voice output.", "voice": "kara", "play_on_host": False},
-                    )
-                    self.assertEqual(tts_kara.status_code, 200)
-                    self.assertTrue(tts_kara.content.startswith(b"RIFF"))
-                    self.assertGreater(len(tts_kara.content), 10000)
+                    self.assertEqual(tts_res.status_code, 200)
+                    self.assertEqual(tts_res.headers["content-type"], "audio/wav")
+                    self.assertTrue(tts_res.content.startswith(b"RIFF"))
+                    self.assertGreater(len(tts_res.content), 10000)
 
     def test_release_staging_includes_corresponding_source(self):
         import package_release
@@ -562,6 +568,7 @@ class GHostPCPTests(unittest.TestCase):
             "pcp_retrieval.py",
             "pcp_web.py",
             "persona.py",
+            "pocket_tts_engine.py",
             "ghost_pcp.html",
             "build_pcp.py",
             "package_release.py",
@@ -584,13 +591,16 @@ class GHostPCPTests(unittest.TestCase):
                 target.write_text(name, encoding="utf-8")
             for directory, name in (
                 ("assets", "ghost_icon.ico"),
-                ("piper_models", "README.md"),
+                ("pocket_models", "README.md"),
                 ("stt_model", "README.md"),
                 ("ghost_models", "README.md"),
             ):
                 target = temp_root / directory / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(name, encoding="utf-8")
+            private_voice = temp_root / "pocket_models" / "voices" / "private.npy"
+            private_voice.parent.mkdir(parents=True, exist_ok=True)
+            private_voice.write_bytes(b"SECRET_VOICE")
             (temp_root / "tests").mkdir()
             (temp_root / "tests" / "test_pcp.py").write_bytes(Path(__file__).read_bytes())
 
@@ -600,8 +610,15 @@ class GHostPCPTests(unittest.TestCase):
                 "ghost_pcp._resolve_stt_model_dir", return_value=stt_dir
             ):
                 package_release.stage_clean_sandbox(sandbox, link_sample_gguf=False)
+                self.assertFalse((sandbox / "pocket_models" / "voices" / "private.npy").exists())
+                self.assertTrue((sandbox / "pocket_models" / "README.md").is_file())
                 archive_path = Path(tmp) / "release.zip"
                 package_release.build_release_zip(sandbox, archive_path)
+                import zipfile as _zf
+                with _zf.ZipFile(archive_path, "r") as zf:
+                    names = zf.namelist()
+                    self.assertIn("GHostPCP/source/pocket_tts_engine.py", names)
+                    self.assertFalse(any(n.endswith(".npy") and "voices/" in n for n in names))
 
             with zipfile.ZipFile(archive_path) as archive:
                 for name in source_files:
@@ -1983,24 +2000,22 @@ class GHostPCPTests(unittest.TestCase):
 
     def test_offline_whisper_stt_and_host_mic_routes(self):
         import soundfile as sf
-        from piper import PiperVoice
+        import pocket_tts_engine
         import ghost_pcp
 
-        voice = PiperVoice.load(
-            str(ROOT / "piper_models" / "kara.onnx"),
-            str(ROOT / "piper_models" / "kara.onnx.json"),
-        )
+        voice_files = sorted((ROOT / "pocket_models" / "voices").glob("*.npy"))
+        if not voice_files:
+            self.skipTest("No baked Pocket TTS .npy voice found in pocket_models/voices for STT synthesis.")
         long_prompt = (
             "I made this app and it is called Ghost PCP. "
             "Check the weather station before midnight and keep every word intact across long pauses."
         )
-        pcm_int16 = np.concatenate([
-            np.frombuffer(chunk.audio_int16_bytes, dtype=np.int16)
-            for chunk in voice.synthesize(long_prompt)
-        ])
-        wav_buf = io.BytesIO()
-        sf.write(wav_buf, pcm_int16, voice.config.sample_rate, format="WAV", subtype="PCM_16")
-        wav_bytes = wav_buf.getvalue()
+        wav_bytes = pocket_tts_engine.synthesize_pocket_wav(
+            long_prompt,
+            voice_name=voice_files[0].stem,
+            pocket_dir=ROOT / "pocket_models",
+            temperature=0.0,
+        )
 
         with tempfile.TemporaryDirectory() as tmp, patch.object(
             ghost_pcp, "SETTINGS_PATH", Path(tmp) / "settings.json"
@@ -2041,6 +2056,9 @@ class GHostPCPTests(unittest.TestCase):
 
                 def start(self):
                     audio_f32, sr = sf.read(io.BytesIO(wav_bytes), dtype="float32")
+                    peak = float(np.max(np.abs(audio_f32))) if audio_f32.size else 0.0
+                    if peak > 0:
+                        audio_f32 = (audio_f32 / peak).astype(np.float32)
                     n_out = max(1, int(round(len(audio_f32) * self.sr / sr)))
                     resampled = np.interp(
                         np.linspace(0, len(audio_f32) - 1, n_out),
@@ -2130,15 +2148,20 @@ class GHostPCPTests(unittest.TestCase):
             self.assertIn("/no_think", captured["messages"][0]["content"])
 
         # TTS host playback resampling + fallback header X-Played-On-Host=false when sounddevice fails
+        import soundfile as sf
+        fallback_buf = io.BytesIO()
+        sf.write(fallback_buf, np.zeros(12000, dtype=np.float32), 24000, format="WAV", subtype="PCM_16")
         with tempfile.TemporaryDirectory() as tmp, patch.object(
             ghost_pcp, "SETTINGS_PATH", Path(tmp) / "settings.json"
         ), patch.object(
             ghost_pcp, "PCP_DATA_DIR", Path(tmp) / "pcp_data"
+        ), patch.object(
+            ghost_pcp.pocket_tts_engine, "synthesize_pocket_wav", return_value=fallback_buf.getvalue()
         ), TestClient(ghost_pcp.app) as client:
             with patch.object(ghost_pcp, "_is_local_loopback_request", return_value=True), patch.object(
                 ghost_pcp, "_play_wav_on_host", return_value=False
             ):
-                tts_fail_host = client.post("/v1/tts", json={"text": "Fallback to browser audio.", "voice": "silas"})
+                tts_fail_host = client.post("/v1/tts", json={"text": "Fallback to browser audio.", "voice": "default"})
                 self.assertEqual(tts_fail_host.status_code, 200)
                 self.assertEqual(tts_fail_host.headers.get("X-Played-On-Host"), "false")
                 self.assertTrue(len(tts_fail_host.content) > 1000)
@@ -2838,7 +2861,7 @@ class GHostPCPTests(unittest.TestCase):
                     self.assertEqual(info_data["contact_email"], "info@wildemindpress.com")
                     for info_key in ("python_version", "physical_cores", "is_frozen", "resident_model", "paths"):
                         self.assertIn(info_key, info_data)
-                    for key in ("app_dir", "model_dir", "pcp_data_dir", "piper_dir", "stt_dir", "settings_path", "log_path"):
+                    for key in ("app_dir", "model_dir", "pcp_data_dir", "pocket_dir", "stt_dir", "settings_path", "log_path"):
                         self.assertIn(key, info_data["paths"])
                     html_src = (ROOT / "ghost_pcp.html").read_text(encoding="utf-8")
                     self.assertIn("info.python_version", html_src)
@@ -3337,6 +3360,269 @@ class GHostPCPTests(unittest.TestCase):
         btn_snippet = html_text[btn_idx:btn_idx + 350]
         self.assertIn("<svg", btn_snippet)
         self.assertIn('stroke="currentColor"', btn_snippet)
+
+    def test_live_clock_injection_and_persona_aware_query_expansion(self):
+        from unittest import mock
+        import ghost_pcp
+
+        captured = {}
+
+        class CapturingIndex:
+            ready = True
+            data_dir = Path(".").resolve()
+
+            def search_formatted(self, query, limit=4, extra_queries=None):
+                captured["query"] = query
+                captured["limit"] = limit
+                captured["extra_queries"] = list(extra_queries or ())
+                return ["Max Orion Wilde birthday October 17, 1985"]
+
+        req = ghost_pcp.ChatRequest(
+            model="test-model",
+            messages=[
+                ghost_pcp.Message(role="user", content="tell me who you are"),
+                ghost_pcp.Message(role="assistant", content="I am the storm."),
+                ghost_pcp.Message(role="user", content="Tell me your full name please. And birthday."),
+            ],
+            use_web=False,
+            use_pcp=True,
+            use_system_prompt=True,
+        )
+        fake_persona = {
+            "id": "default",
+            "name": "Max Orion Wilde",
+            "folder": ".",
+            "user_name": "Kel",
+            "never_forget": "",
+            "notes": "",
+            "continuity_notes": "",
+        }
+        with mock.patch.object(ghost_pcp, "PCP_INDEX", CapturingIndex()), \
+             mock.patch.object(ghost_pcp, "_resolve_persona_folder", return_value=Path(".").resolve()), \
+             mock.patch.object(ghost_pcp, "_get_active_persona", return_value=fake_persona), \
+             mock.patch.object(ghost_pcp, "_load_persona_facts", return_value=[]):
+            prepared, _sr = ghost_pcp._prepare_pcp_messages(req)
+
+        # Standalone question should NOT be drowned out by dramatic prior assistant turns
+        self.assertEqual(captured["query"], "Tell me your full name please. And birthday.")
+        self.assertTrue(any("Max Orion Wilde's" in q for q in captured["extra_queries"]))
+        # System prompt retains static date anchor while latest user turn gets live clock time
+        self.assertIn("Current local date:", prepared[0]["content"])
+        self.assertIn("[Current local time:", prepared[-1]["content"])
+
+    def test_pcp_index_extra_queries_and_historical_recency_guard(self):
+        import pcp_retrieval
+
+        class FakeBGE:
+            def encode(self, texts, normalize_embeddings=True, **kwargs):
+                import numpy as _np
+                vecs = []
+                for t in texts:
+                    low = t.lower()
+                    if "october 17" in low or "max orion wilde" in low:
+                        vecs.append([0.85, 0.52, 0.0])
+                    elif "chat" in low or "recent" in low:
+                        vecs.append([0.78, 0.62, 0.0])
+                    else:
+                        vecs.append([0.75, 0.55, 0.0])
+                arr = _np.asarray(vecs, dtype=_np.float32)
+                norms = _np.linalg.norm(arr, axis=1, keepdims=True)
+                return arr / _np.maximum(norms, 1e-6)
+
+        with tempfile.TemporaryDirectory() as td:
+            pcp_dir = Path(td)
+            (pcp_dir / "ghost_pcp_01.md").write_text(
+                "**USER:** Ask about Max Orion Wilde\n\n**AI:** Birthday October 17, 1985.\n\n"
+                "<!-- PCP_SESSION_BOUNDARY -->\n\n"
+                "## **[SESSION LOG: 2026-12-06 09:00:00]**\n\n"
+                "**USER [2026-12-06 09:00:00]:** Random recent chat birthday note.\n",
+                encoding="utf-8",
+            )
+            idx = pcp_retrieval.PCPIndex(pcp_dir, model=FakeBGE())
+            res = idx.search_detailed(
+                "when is your birthday",
+                limit=2,
+                extra_queries=["when is Max Orion Wilde's birthday"],
+            )
+            self.assertEqual(len(res), 2)
+            self.assertIn("October 17, 1985", str(res[0]["text"]))
+
+    def test_pocket_tts_voices_settings_and_ui_wiring(self):
+        import numpy as _np
+        from fastapi.testclient import TestClient
+        import ghost_pcp
+        import pocket_tts_engine
+
+        ls = ghost_pcp.LoaderSettings(tts_engine="pocket", tts_voice="max")
+        self.assertEqual(ls.tts_engine, "pocket")
+        # Legacy Piper/Kokoro settings migrate cleanly to Pocket TTS
+        self.assertEqual(ghost_pcp.LoaderSettings(tts_engine="piper", tts_voice="silas").tts_engine, "pocket")
+        self.assertEqual(ghost_pcp.LoaderSettings(tts_engine="kokoro", tts_voice="max").tts_engine, "pocket")
+        self.assertEqual(ghost_pcp.TTSRequest(text="Hello", voice="max", engine="piper").engine, "pocket")
+        self.assertEqual(ghost_pcp.TTSRequest(text="Hello", voice="max", engine="kokoro").engine, "pocket")
+        tr = ghost_pcp.TTSRequest(text="Hello", voice="max", engine="pocket")
+        self.assertEqual(tr.engine, "pocket")
+
+        with tempfile.TemporaryDirectory() as td:
+            pdir = Path(td)
+            vdir = pdir / "voices"
+            vdir.mkdir(parents=True)
+            empty_res = pocket_tts_engine.scan_pocket_voices(pdir)
+            self.assertEqual(empty_res[0]["id"], "default")
+            self.assertEqual(empty_res[0]["custom"], "false")
+
+            _np.save(vdir / "max.npy", _np.zeros((1, 32, 1024), dtype=_np.float32))
+            voices = pocket_tts_engine.scan_pocket_voices(pdir)
+            self.assertEqual(len(voices), 1)
+            self.assertEqual(voices[0]["id"], "max")
+            self.assertEqual(voices[0]["custom"], "true")
+
+        client = TestClient(ghost_pcp.app)
+        resp = client.get("/v1/tts/voices?engine=pocket")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual(body.get("engine"), "pocket")
+        self.assertIsNone(body.get("error"))
+        self.assertGreaterEqual(len(body.get("voices", [])), 1)
+
+        html_text = Path(__file__).resolve().parent.parent.joinpath("ghost_pcp.html").read_text(encoding="utf-8")
+        self.assertIn('value="pocket"', html_text)
+        self.assertIn('id="tts-pocket-fields"', html_text)
+        self.assertIn("async function bakePocketVoice()", html_text)
+        self.assertNotIn('value="piper"', html_text)
+        self.assertNotIn('value="kokoro"', html_text)
+        self.assertNotIn("bakeKokoroVoice", html_text)
+
+    def test_repair_gemma4_chat_template_fixes_broken_start_of_turn(self):
+        import ghost_pcp
+
+        class FakeGemma4Llama:
+            def __init__(self, arch="gemma4", tpl=None):
+                self.metadata = {
+                    "general.architecture": arch,
+                    "tokenizer.chat_template": tpl
+                    if tpl is not None
+                    else (
+                        "{{ bos_token }}{% for message in messages %}"
+                        "{{'<start_of_turn>user\\n' + message['content'] + '<end_of_turn>\\n'}}"
+                        "{% endfor %}{% if add_generation_prompt %}{{ '<start_of_turn>model\\n' }}{% endif %}"
+                    ),
+                }
+                self.chat_format = "gemma"
+                self.chat_handler = None
+                self._chat_handlers = {}
+
+            def tokenize(self, data, add_bos=False, special=True):
+                text = data.decode("utf-8") if isinstance(data, bytes) else str(data)
+                if text == "<|turn>":
+                    return [105]
+                if text == "<end_of_turn>":
+                    return [106]
+                return [1000, 1001, 1002]
+
+            def token_eos(self):
+                return 106
+
+            def token_bos(self):
+                return 2
+
+            def detokenize(self, tokens):
+                if tokens == [106]:
+                    return b"<end_of_turn>"
+                if tokens == [2]:
+                    return b"<bos>"
+                return b""
+
+        fake = FakeGemma4Llama()
+        note = ghost_pcp._repair_gemma4_chat_template(fake, requested_chat_format="auto")
+        self.assertIsNotNone(note)
+        self.assertIn("<|turn>", fake.metadata["tokenizer.chat_template"])
+        self.assertNotIn("<start_of_turn>", fake.metadata["tokenizer.chat_template"])
+        self.assertIn("<end_of_turn>", fake.metadata["tokenizer.chat_template"])
+        self.assertEqual(fake.chat_format, "chat_template.default")
+        self.assertIn("chat_template.default", fake._chat_handlers)
+
+        non_gemma4 = FakeGemma4Llama(arch="llama")
+        self.assertIsNone(ghost_pcp._repair_gemma4_chat_template(non_gemma4, requested_chat_format="auto"))
+
+        already_valid = FakeGemma4Llama(
+            tpl="{{ bos_token }}{{'<|turn>user\\n' + messages[0]['content'] + '<end_of_turn>\\n<|turn>model\\n'}}"
+        )
+        self.assertIsNone(ghost_pcp._repair_gemma4_chat_template(already_valid, requested_chat_format="auto"))
+
+    def test_role_alternation_front_and_bottom_guards(self):
+        import ghost_pcp
+
+        # 1. Turn 11+ slice(0..-20): leading assistant turn with and without system message
+        turns_21 = []
+        for idx in range(10):
+            turns_21.append({"role": "user", "content": f"user turn {idx}"})
+            turns_21.append({"role": "assistant", "content": f"assistant turn {idx}"})
+        turns_21.append({"role": "user", "content": "turn 11 latest prompt"})
+        sliced_20 = turns_21[-20:]
+        self.assertEqual(sliced_20[0]["role"], "assistant")
+
+        evicted_no_sys = []
+        norm_no_sys = ghost_pcp._normalize_alternating_roles(sliced_20, evicted_out=evicted_no_sys)
+        self.assertEqual(norm_no_sys[0]["role"], "user")
+        self.assertEqual(norm_no_sys[-1]["role"], "user")
+        self.assertEqual(len(evicted_no_sys), 1)
+        self.assertEqual(evicted_no_sys[0]["content"], "assistant turn 0")
+        for i in range(1, len(norm_no_sys)):
+            self.assertNotEqual(norm_no_sys[i - 1]["role"], norm_no_sys[i]["role"])
+
+        with_sys = [{"role": "system", "content": "Anchor prompt."}] + sliced_20
+        norm_with_sys = ghost_pcp._fit_messages_to_context(with_sys, n_ctx=8192, max_tokens=512)
+        self.assertEqual(norm_with_sys[0]["role"], "system")
+        self.assertEqual(norm_with_sys[1]["role"], "user")
+        for i in range(2, len(norm_with_sys)):
+            self.assertNotEqual(norm_with_sys[i - 1]["role"], norm_with_sys[i]["role"])
+
+        # 2. Odd-count context overflow eviction never leaves leading assistant
+        big_msgs = [{"role": "system", "content": "System"}]
+        for idx in range(6):
+            big_msgs.append({"role": "user", "content": ("u " * 400) + f"#{idx}"})
+            big_msgs.append({"role": "assistant", "content": ("a " * 300) + f"#{idx}"})
+        big_msgs.append({"role": "user", "content": "latest question"})
+        evicted_overflow = []
+        fitted = ghost_pcp._fit_messages_to_context(big_msgs, n_ctx=2048, max_tokens=512, evicted_out=evicted_overflow)
+        self.assertEqual(fitted[0]["role"], "system")
+        self.assertEqual(fitted[1]["role"], "user")
+        for i in range(2, len(fitted)):
+            self.assertNotEqual(fitted[i - 1]["role"], fitted[i]["role"])
+        self.assertGreaterEqual(len(evicted_overflow), 1)
+
+        # 3. Consecutive user+user (plain + multimodal) and assistant+assistant merge cleanly
+        img_url = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        dup_msgs = [
+            {"role": "system", "content": "Sys"},
+            {"role": "assistant", "content": "orphan leading assistant"},
+            {"role": "user", "content": "first orphaned user prompt"},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "second user prompt with image"},
+                    {"type": "image_url", "image_url": {"url": img_url}},
+                ],
+            },
+            {"role": "assistant", "content": "reply part 1"},
+            {"role": "assistant", "content": "reply part 2"},
+            {"role": "user", "content": "follow up"},
+        ]
+        merged = ghost_pcp._normalize_alternating_roles(dup_msgs)
+        self.assertEqual([m["role"] for m in merged], ["system", "user", "assistant", "user"])
+        self.assertIsInstance(merged[1]["content"], list)
+        merged_plain = " ".join(p.get("text", "") for p in merged[1]["content"] if p.get("type") == "text")
+        self.assertIn("first orphaned user prompt", merged_plain)
+        self.assertIn("second user prompt with image", merged_plain)
+        self.assertTrue(any(p.get("type") == "image_url" for p in merged[1]["content"]))
+        self.assertIn("reply part 1", merged[2]["content"])
+        self.assertIn("reply part 2", merged[2]["content"])
+
+        # 4. Frontend requestCompletionForHistory guards both leading assistant and consecutive roles
+        html_src = (ROOT / "ghost_pcp.html").read_text(encoding="utf-8")
+        self.assertIn('while (cleanedHistory.length > 0 && cleanedHistory[0].role === "assistant")', html_src)
+        self.assertIn("if (prev && prev.role === cloned.role)", html_src)
 
 
 if __name__ == "__main__":

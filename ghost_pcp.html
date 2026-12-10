@@ -1791,9 +1791,16 @@
                 <div class="control-group">
                     <label for="tts-engine">Read-Aloud Voice Engine</label>
                     <select id="tts-engine" onchange="updateTtsEngineFields(); fetchVoices(true);">
-                        <option value="piper">Built-in Piper (.onnx, 0 GB VRAM)</option>
+                        <option value="pocket">Built-in Pocket TTS ONNX (Neural Voice Clone, 0 GB VRAM)</option>
                         <option value="openai_api">VoiceStudio / Local OpenAI TTS API</option>
                     </select>
+                    <div id="tts-pocket-fields" style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-raised);">
+                        <label for="pocket-voice-name">Bake Neural Voice Clone (5 to 28s clean WAV/FLAC, CPU-only)</label>
+                        <input type="text" id="pocket-voice-name" value="" placeholder="Voice name (e.g. companion)">
+                        <input type="file" id="pocket-ref-file" accept=".wav,.flac,.ogg,.mp3">
+                        <button type="button" id="pocket-bake-btn" class="secondary" onclick="bakePocketVoice()">[ BAKE VOICE CLONE (.wav -> .npy) ]</button>
+                        <small id="tts-pocket-status">True neural voice cloning (~3s one-time encode on CPU) into ./pocket_models/voices/ with 0 GB VRAM usage. Powered by Kyutai Pocket TTS ONNX (CC-BY-4.0) — only upload voice samples you have permission to clone.</small>
+                    </div>
                     <div id="tts-api-fields" style="display: none; flex-direction: column; gap: 6px; margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-raised);">
                         <label for="tts-api-url">TTS Server URL (e.g. VoiceStudio http://127.0.0.1:3900)</label>
                         <div style="display: flex; gap: 6px; align-items: center;">
@@ -1804,16 +1811,15 @@
                         <input type="text" id="tts-api-model" value="tts-1" placeholder="tts-1 (active engine) or omnivoice / cosyvoice">
                         <label for="tts-api-key">API Key (optional — leave blank for VoiceStudio)</label>
                         <input type="password" id="tts-api-key" placeholder="Optional Bearer key">
-                        <small id="tts-api-status">Start VoiceStudio (or Qwen3-TTS / Kokoro / Chatterbox) and click DETECT VOICES.</small>
+                        <small id="tts-api-status">Start VoiceStudio (or an OpenAI-compatible TTS server) and click DETECT VOICES.</small>
                     </div>
                 </div>
                 <div class="control-group">
                     <label for="tts-voice">Read-Aloud Voice</label>
                     <select id="tts-voice">
-                        <option value="silas">Silas</option>
-                        <option value="kara">Kara</option>
+                        <option value="default">Default Voice</option>
                     </select>
-                    <small id="tts-piper-hint">Drop any Piper `.onnx` + `.onnx.json` pair into `./piper_models` to add built-in voices.</small>
+                    <small id="tts-pocket-hint">Select a baked `.npy` voice clone from `./pocket_models/voices` or connect an external TTS server.</small>
                     <label for="mic-device" style="margin-top: 8px;">Microphone Input (`[ MIC ]`)</label>
                     <div style="display: flex; gap: 6px; align-items: center;">
                         <select id="mic-device" style="flex: 1;">
@@ -2025,7 +2031,7 @@
         </div>
 
         <div class="fit-report" style="font-size: 12px;">
-            <strong>Privacy &amp; License:</strong> GHostPCP runs 100% locally by default (`WEB: OFF`, offline `BAAI/bge-small-en-v1.5` retrieval, offline `Whisper-Base.en` STT, local `Piper` or optional external TTS). Application code is licensed under <strong>GNU GPL v3.0 or later</strong>.
+            <strong>Privacy &amp; License:</strong> GHostPCP runs 100% locally by default (`WEB: OFF`, offline `BAAI/bge-small-en-v1.5` retrieval, offline `Whisper-Base.en` STT, built-in `Kyutai Pocket TTS ONNX` (CC-BY-4.0) or optional external TTS). Application code is licensed under <strong>GNU GPL v3.0 or later</strong>.
         </div>
 
         <div id="info-modal-message" class="status-line"></div>
@@ -2930,8 +2936,8 @@
             pcp_enabled: document.getElementById("pcp-enabled").checked,
             system_prompt_enabled: document.getElementById("system-prompt-enabled")?.checked !== false,
             pcp_top_k: Math.trunc(Number(document.getElementById("pcp-top-k").value)) || 4,
-            tts_engine: document.getElementById("tts-engine")?.value || "piper",
-            tts_voice: document.getElementById("tts-voice").value || "silas",
+            tts_engine: document.getElementById("tts-engine")?.value || "pocket",
+            tts_voice: document.getElementById("tts-voice").value || "default",
             tts_api_url: document.getElementById("tts-api-url")?.value || "http://127.0.0.1:3900",
             tts_api_model: document.getElementById("tts-api-model")?.value || "tts-1",
             tts_api_key: document.getElementById("tts-api-key")?.value || "",
@@ -2970,7 +2976,8 @@
         syncGroundingToggles(settings.pcp_enabled !== false, settings.system_prompt_enabled !== false);
         document.getElementById("pcp-top-k").value = settings.pcp_top_k || 4;
         if (document.getElementById("tts-engine")) {
-            document.getElementById("tts-engine").value = settings.tts_engine || "piper";
+            const rawEng = String(settings.tts_engine || "pocket").toLowerCase();
+            document.getElementById("tts-engine").value = (rawEng === "openai_api") ? "openai_api" : "pocket";
         }
         if (document.getElementById("tts-api-url")) {
             document.getElementById("tts-api-url").value = settings.tts_api_url || "http://127.0.0.1:3900";
@@ -3073,19 +3080,64 @@
     }
 
     function updateTtsEngineFields() {
-        const eng = document.getElementById("tts-engine")?.value || "piper";
+        const eng = document.getElementById("tts-engine")?.value || "pocket";
         const box = document.getElementById("tts-api-fields");
-        const hint = document.getElementById("tts-piper-hint");
+        const pocketBox = document.getElementById("tts-pocket-fields");
+        const hint = document.getElementById("tts-pocket-hint");
         const isApi = eng === "openai_api";
         if (box) box.style.display = isApi ? "flex" : "none";
-        if (hint) hint.style.display = isApi ? "none" : "block";
+        if (pocketBox) pocketBox.style.display = !isApi ? "flex" : "none";
+        if (hint) hint.style.display = !isApi ? "block" : "none";
+    }
+
+    async function bakePocketVoice() {
+        const fileInput = document.getElementById("pocket-ref-file");
+        const nameInput = document.getElementById("pocket-voice-name");
+        const btn = document.getElementById("pocket-bake-btn");
+        const statusEl = document.getElementById("tts-pocket-status");
+        const file = fileInput?.files?.[0];
+        if (!file) {
+            if (statusEl) {
+                statusEl.style.color = "var(--warn)";
+                statusEl.innerText = "Pick a clean 5-28s .wav, .flac, or .ogg voice sample first.";
+            }
+            return;
+        }
+        const voiceName = (nameInput?.value || "companion").trim() || "companion";
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("voice_name", voiceName);
+        if (btn) btn.disabled = true;
+        if (statusEl) {
+            statusEl.style.color = "var(--muted)";
+            statusEl.innerText = "Encoding neural voice clone on CPU (~3s)...";
+        }
+        try {
+            const res = await api("/tts/pocket/enroll", { method: "POST", body: fd });
+            await fetchVoices(true);
+            const select = document.getElementById("tts-voice");
+            if (select && res.voice_id && Array.from(select.options).some(o => o.value === res.voice_id)) {
+                select.value = res.voice_id;
+            }
+            if (statusEl) {
+                statusEl.style.color = "var(--ok)";
+                statusEl.innerText = `Baked ${res.voice_id}.npy (${res.size_kb} KB in ${res.elapsed_sec}s)! Click SAVE & APPLY to use it.`;
+            }
+        } catch (e) {
+            if (statusEl) {
+                statusEl.style.color = "var(--danger)";
+                statusEl.innerText = `Voice bake failed: ${e.message}`;
+            }
+        } finally {
+            if (btn) btn.disabled = false;
+        }
     }
 
     async function fetchVoices(useFormOverrides = false) {
         try {
             const eng = useFormOverrides
-                ? (document.getElementById("tts-engine")?.value || "piper")
-                : (lastSettings?.tts_engine || document.getElementById("tts-engine")?.value || "piper");
+                ? (document.getElementById("tts-engine")?.value || "pocket")
+                : (lastSettings?.tts_engine || document.getElementById("tts-engine")?.value || "pocket");
             const apiUrl = useFormOverrides
                 ? (document.getElementById("tts-api-url")?.value || "")
                 : (lastSettings?.tts_api_url || document.getElementById("tts-api-url")?.value || "");
@@ -3117,7 +3169,7 @@
             for (const selectId of ["tts-voice", "edit-persona-voice", "ingest-tts-voice", "profile-voice-select"]) {
                 const select = document.getElementById(selectId);
                 if (!select) continue;
-                const currentVal = select.value || (activePersona?.tts_voice) || lastSettings?.tts_voice || "silas";
+                const currentVal = select.value || (activePersona?.tts_voice) || lastSettings?.tts_voice || "default";
                 select.innerHTML = "";
                 optsList.forEach(v => {
                     const opt = document.createElement("option");
@@ -3269,7 +3321,7 @@
             meta.className = "persona-meta";
             const lines = [];
             if (p.user_name) lines.push(`Calls you: ${p.user_name}`);
-            lines.push(`Voice: ${p.tts_voice || "silas"} · ${p.volumes || 0} vol · ${(p.passages || 0).toLocaleString()} passages`);
+            lines.push(`Voice: ${p.tts_voice || "default"} · ${p.volumes || 0} vol · ${(p.passages || 0).toLocaleString()} passages`);
             if (p.preferred_model) lines.push(`Model: ${p.preferred_model}`);
             if (p.never_forget) {
                 const preview = p.never_forget.length > 90 ? `${p.never_forget.slice(0, 90)}...` : p.never_forget;
@@ -3523,7 +3575,7 @@
             user_name: document.getElementById("edit-persona-user-name").value.trim(),
             never_forget: document.getElementById("edit-persona-never-forget").value.trim(),
             notes: document.getElementById("edit-persona-notes").value.trim(),
-            tts_voice: document.getElementById("edit-persona-voice").value || "silas",
+            tts_voice: document.getElementById("edit-persona-voice").value || "default",
             preferred_model: document.getElementById("edit-persona-model")?.value || "",
             protected_words: document.getElementById("edit-persona-protected").value.trim()
         };
@@ -4436,8 +4488,8 @@
             document.getElementById("tts-voice")?.value
             || activePersona?.tts_voice
             || lastSettings?.tts_voice
-            || "silas"
-        ).trim() || "silas";
+            || "default"
+        ).trim() || "default";
         const plain = extractPlainText(msg.content);
         let clean = (msg.role === "assistant" ? stripThinkBlocks(plain) : plain).trim();
         if (!clean) {
@@ -4639,15 +4691,48 @@
         for (let i = 0; i < recent.length; i++) {
             const cur = recent[i];
             if (!cur || !cur.content) continue;
+            const curText = typeof cur.content === "string" ? cur.content : "";
+            const isBadAssistant = cur.role === "assistant" && (
+                curText.startsWith("ERROR:") ||
+                curText === "*[Stopped before any output.]*" ||
+                curText === "(empty response)"
+            );
             const next = recent[i + 1];
-            if (cur.role === "user" && next && next.role === "assistant" && String(next.content).startsWith("ERROR:")) {
+            const nextText = next && typeof next.content === "string" ? next.content : "";
+            const nextIsBadAssistant = next && next.role === "assistant" && (
+                nextText.startsWith("ERROR:") ||
+                nextText === "*[Stopped before any output.]*" ||
+                nextText === "(empty response)"
+            );
+            if (cur.role === "user" && nextIsBadAssistant) {
                 i++;
                 continue;
             }
-            if (cur.role === "assistant" && String(cur.content).startsWith("ERROR:")) {
+            if (isBadAssistant) {
                 continue;
             }
-            cleanedHistory.push(cur);
+            const cloned = Array.isArray(cur.content)
+                ? { ...cur, content: cur.content.map(p => (p && typeof p === "object") ? { ...p } : p) }
+                : { ...cur };
+            const prev = cleanedHistory[cleanedHistory.length - 1];
+            if (prev && prev.role === cloned.role) {
+                if (typeof prev.content === "string" && typeof cloned.content === "string") {
+                    prev.content = [prev.content.trim(), cloned.content.trim()].filter(Boolean).join("\n\n");
+                } else {
+                    const prevParts = Array.isArray(prev.content)
+                        ? prev.content
+                        : (String(prev.content || "").trim() ? [{ type: "text", text: String(prev.content) }] : []);
+                    const nextParts = Array.isArray(cloned.content)
+                        ? cloned.content
+                        : (String(cloned.content || "").trim() ? [{ type: "text", text: String(cloned.content) }] : []);
+                    prev.content = [...prevParts, ...nextParts];
+                }
+            } else {
+                cleanedHistory.push(cloned);
+            }
+        }
+        while (cleanedHistory.length > 0 && cleanedHistory[0].role === "assistant") {
+            cleanedHistory.shift();
         }
         const messages = (!activePersona && settings.system_prompt)
             ? [{role: "system", content: settings.system_prompt}, ...cleanedHistory]
@@ -5263,7 +5348,7 @@
         const userName = document.getElementById("ingest-user-name").value.trim();
         const neverForget = document.getElementById("ingest-never-forget").value.trim();
         const personaNotes = document.getElementById("ingest-persona-notes").value.trim();
-        const ttsVoice = document.getElementById("ingest-tts-voice")?.value || "silas";
+        const ttsVoice = document.getElementById("ingest-tts-voice")?.value || "default";
         const protectedWords = document.getElementById("ingest-protected-words").value.trim()
             || document.getElementById("protected-words").value.trim();
         const blockedPhrases = document.getElementById("blocked-phrases").value;
@@ -5677,7 +5762,7 @@
                     user_name: (document.getElementById("profile-user-name")?.value || "").trim(),
                     never_forget: (document.getElementById("profile-never-forget")?.value || "").trim(),
                     notes: (document.getElementById("profile-notes")?.value || "").trim(),
-                    tts_voice: document.getElementById("profile-voice-select")?.value || "silas",
+                    tts_voice: document.getElementById("profile-voice-select")?.value || "default",
                     preferred_model: document.getElementById("profile-model-select")?.value || "",
                     protected_words: (document.getElementById("profile-protected-words")?.value || "").trim()
                 };
@@ -5790,7 +5875,7 @@
                     ["App Directory", info.paths?.app_dir],
                     ["GGUF Models", info.paths?.model_dir],
                     ["PCP Memories & Personas", info.paths?.pcp_data_dir],
-                    ["Piper Voices", info.paths?.piper_dir],
+                    ["Pocket Clone Voices", info.paths?.pocket_dir],
                     ["Whisper STT", info.paths?.stt_dir],
                     ["Settings JSON", info.paths?.settings_path],
                     ["Runtime Log", info.paths?.log_path]

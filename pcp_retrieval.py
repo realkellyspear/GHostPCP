@@ -415,6 +415,12 @@ def _build_chunk_timestamps(chunks: Sequence[str]) -> List[Optional[datetime]]:
     return out
 
 
+_HISTORICAL_QUERY_RE = re.compile(
+    r"\b(?:database|archive|remember\s+when|one\s+time|back\s+when|ever\s+told|used\s+to|find\s+where|first\s+time|originally|birthday)\b",
+    re.IGNORECASE,
+)
+
+
 def format_temporal_label(
     dt: Optional[datetime],
     now: Optional[datetime] = None,
@@ -873,20 +879,51 @@ class PCPIndex:
         query: str,
         limit: int = 4,
         now: Optional[datetime] = None,
+        extra_queries: Optional[Sequence[str]] = None,
     ) -> List[Dict[str, object]]:
         """Return top-k matching archive passages using hybrid BGE + BM25 + temporal grounding."""
         if not self.ready or self.vectors is None:
             return []
         ref = now or datetime.now()
         model = self._get_model()
-        prompted = "Represent this sentence for searching relevant passages: " + query
-        q_vec = model.encode([prompted], normalize_embeddings=True)[0]
-        raw_scores = (self.vectors @ q_vec).astype(np.float32, copy=True)
 
-        # Blend normalized BM25 lexical matching so exact names, dates, and nicknames rank sharply
-        bm25 = self._bm25_scores(query)
-        bm25_norm = bm25 / (bm25 + np.float32(2.5))
-        scores = raw_scores + np.float32(0.14) * bm25_norm
+        candidate_queries: List[str] = []
+        seen_q: set = set()
+        for cand in [query, *(extra_queries or ())]:
+            clean_q = str(cand or "").strip()
+            if clean_q and clean_q not in seen_q:
+                seen_q.add(clean_q)
+                candidate_queries.append(clean_q)
+        if not candidate_queries:
+            return []
+
+        prompted_list = ["Represent this sentence for searching relevant passages: " + q for q in candidate_queries]
+        q_vecs = np.asarray(model.encode(prompted_list, normalize_embeddings=True), dtype=np.float32)
+        if q_vecs.ndim == 1:
+            q_vecs = q_vecs.reshape(1, -1)
+
+        scores: Optional[np.ndarray] = None
+        best_sem: Optional[np.ndarray] = None
+        best_bm25_norm: Optional[np.ndarray] = None
+        for idx_q, q_text in enumerate(candidate_queries):
+            sem_q = (self.vectors @ q_vecs[idx_q]).astype(np.float32, copy=False)
+            bm25_q = self._bm25_scores(q_text)
+            bm25_norm_q = bm25_q / (bm25_q + np.float32(2.5))
+            blended_q = sem_q + np.float32(0.18) * bm25_norm_q
+            if scores is None:
+                scores = blended_q.copy()
+                best_sem = sem_q.copy()
+                best_bm25_norm = bm25_norm_q.copy()
+            else:
+                improve_mask = blended_q > scores
+                scores = np.where(improve_mask, blended_q, scores)
+                best_sem = np.where(improve_mask, sem_q, best_sem)
+                best_bm25_norm = np.where(improve_mask, bm25_norm_q, best_bm25_norm)
+
+        assert scores is not None and best_sem is not None and best_bm25_norm is not None
+        raw_scores = best_sem
+        bm25_norm = best_bm25_norm
+        historical_lookup = any(bool(_HISTORICAL_QUERY_RE.search(q_text)) for q_text in candidate_queries)
 
         n_total = len(self.chunks)
         if len(self._chunk_timestamps) != n_total:
@@ -897,30 +934,31 @@ class PCPIndex:
         if not any_dated:
             # Exported undated volumes place newest conversations first (index 0) and oldest last;
             # apply a gentle chronological prior when no inline timestamps exist.
-            scores += np.linspace(0.035, 0.0, n_total, dtype=np.float32)
+            scores += np.linspace(0.02, 0.0, n_total, dtype=np.float32)
 
-        tail_window = min(n_total, 2000)
-        tail_start = n_total - tail_window
-        for idx in range(n_total):
-            chunk = self.chunks[idx]
-            dt = chunk_ts[idx]
-            if dt is not None and raw_scores[idx] >= 0.45:
-                age_days = max(0, (ref.date() - dt.date()).days)
-                if age_days <= 1:
-                    scores[idx] += np.float32(0.075)
-                elif age_days <= 14:
-                    scores[idx] += np.float32(0.05)
-                elif age_days <= 45:
-                    scores[idx] += np.float32(0.03)
-                elif age_days <= 180:
-                    scores[idx] += np.float32(0.015)
+        if not historical_lookup:
+            tail_window = min(n_total, 2000)
+            tail_start = n_total - tail_window
+            for idx in range(n_total):
+                chunk = self.chunks[idx]
+                dt = chunk_ts[idx]
+                if dt is not None and raw_scores[idx] >= 0.62:
+                    age_days = max(0, (ref.date() - dt.date()).days)
+                    if age_days <= 1:
+                        scores[idx] += np.float32(0.035)
+                    elif age_days <= 14:
+                        scores[idx] += np.float32(0.025)
+                    elif age_days <= 45:
+                        scores[idx] += np.float32(0.015)
+                    elif age_days <= 180:
+                        scores[idx] += np.float32(0.008)
 
-            if idx >= tail_start:
-                if ("[Document:" in chunk or "# **DOCUMENT:" in chunk) and raw_scores[idx] >= 0.55:
-                    scores[idx] += np.float32(0.075)
-                elif dt is None and "[SESSION LOG:" in chunk and raw_scores[idx] >= 0.58:
-                    recency_rank = (idx - tail_start + 1) / max(1, tail_window)
-                    scores[idx] += np.float32(0.05 * max(0.25, recency_rank))
+                if idx >= tail_start:
+                    if ("[Document:" in chunk or "# **DOCUMENT:" in chunk) and raw_scores[idx] >= 0.62:
+                        scores[idx] += np.float32(0.035)
+                    elif dt is None and "[SESSION LOG:" in chunk and raw_scores[idx] >= 0.64:
+                        recency_rank = (idx - tail_start + 1) / max(1, tail_window)
+                        scores[idx] += np.float32(0.025 * max(0.25, recency_rank))
 
         k = max(1, int(limit))
         best_indices = [int(i) for i in np.argsort(-scores)[:k]]
@@ -950,11 +988,16 @@ class PCPIndex:
         query: str,
         limit: int = 4,
         now: Optional[datetime] = None,
+        extra_queries: Optional[Sequence[str]] = None,
     ) -> List[str]:
         """Return top-k matching archive excerpts prefixed with deterministic temporal context tags."""
+        try:
+            items = self.search_detailed(query, limit=limit, now=now, extra_queries=extra_queries)
+        except TypeError:
+            items = self.search_detailed(query, limit=limit, now=now)
         return [
             f"[Memory timing: {item['temporal_label']}]\n{item['text']}"
-            for item in self.search_detailed(query, limit=limit, now=now)
+            for item in items
         ]
 
     def search(self, query: str, limit: int = 4) -> List[str]:

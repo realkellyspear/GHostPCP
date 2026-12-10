@@ -16,10 +16,18 @@ ghost_models/*
 *.gguf
 *.safetensors
 
-# Local Piper TTS voice models (keep the folder and its README for GitHub)
-piper_models/*.onnx
-piper_models/*.onnx.json
-!piper_models/README.md
+# Local Pocket TTS ONNX voice files & baked .npy custom clones (keep README for GitHub)
+pocket_models/english_2026-04/
+pocket_models/voices/
+pocket_models/**/*.onnx
+pocket_models/**/*.bin
+pocket_models/**/*.part
+pocket_models/**/*.safetensors
+!pocket_models/README.md
+
+# Ignore legacy local Piper / Kokoro model folders if present on disk
+piper_models/
+kokoro_models/
 
 # Local Moonshine STT ONNX files (keep the folder and its README for GitHub)
 stt_model/*.onnx

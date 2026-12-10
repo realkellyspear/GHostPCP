@@ -216,6 +216,7 @@ def stage_clean_sandbox(sandbox_dir: Path, link_sample_gguf: bool = True) -> Non
         "pcp_retrieval.py",
         "pcp_web.py",
         "persona.py",
+        "pocket_tts_engine.py",
         "ghost_pcp.html",
         "build_pcp.py",
         "package_release.py",
@@ -262,12 +263,16 @@ def stage_clean_sandbox(sandbox_dir: Path, link_sample_gguf: bool = True) -> Non
     if (ROOT / "stt_model" / "README.md").is_file():
         link_or_copy(ROOT / "stt_model" / "README.md", stt_dest / "README.md")
 
-    # Piper TTS voices (Silas & Kara) + upstream MODEL_CARD files
-    link_or_copy(ROOT / "piper_models" / "README.md", sandbox_dir / "piper_models" / "README.md")
-    for pattern in ("*.onnx*", "*.MODEL_CARD"):
-        for f in (ROOT / "piper_models").glob(pattern):
-            if f.is_file():
-                link_or_copy(f, sandbox_dir / "piper_models" / f.name)
+    # Pocket TTS ONNX bundle (Kyutai Pocket TTS, CC-BY-4.0) + empty voices/ dir (never bundle personal .npy clones)
+    pocket_dest = sandbox_dir / "pocket_models"
+    (pocket_dest / "voices").mkdir(parents=True, exist_ok=True)
+    if (ROOT / "pocket_models" / "README.md").is_file():
+        link_or_copy(ROOT / "pocket_models" / "README.md", pocket_dest / "README.md")
+    bundle_src = ROOT / "pocket_models" / "english_2026-04"
+    if bundle_src.is_dir():
+        for f in bundle_src.iterdir():
+            if f.is_file() and f.suffix.lower() != ".part":
+                link_or_copy(f, pocket_dest / "english_2026-04" / f.name)
 
     # Empty pcp_data and ghost_models
     (sandbox_dir / "pcp_data").mkdir(parents=True, exist_ok=True)
@@ -294,6 +299,8 @@ def build_release_zip(sandbox_dir: Path, zip_path: Path) -> None:
                 continue
             if "pcp_data" in file_path.parts:
                 continue
+            if "voices" in file_path.parts and file_path.suffix.lower() == ".npy":
+                continue
             rel = file_path.relative_to(sandbox_dir)
             arcname = str(Path("GHostPCP") / rel)
             zf.write(file_path, arcname)
@@ -309,7 +316,7 @@ if __name__ == "__main__":
     print(f"Staging clean first-time-user test folder at: {sandbox}")
     stage_clean_sandbox(sandbox, link_sample_gguf=True)
 
-    release_zip = ROOT.parent / "GHostPCP-v1.5.0-win64.zip"
+    release_zip = ROOT.parent / "GHostPCP-v1.6.0-win64.zip"
     print(f"Packaging distributable GitHub Release archive: {release_zip} ...")
     build_release_zip(sandbox, release_zip)
     print(f"Done! Release zip size: {release_zip.stat().st_size / (1024**2):.1f} MB")

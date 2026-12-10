@@ -56,7 +56,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
 from gguf import GGUFReader, LlamaFileType
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator, model_validator
 
 from pcp_ingest import (
     discover_source_paths,
@@ -66,6 +66,10 @@ from pcp_ingest import (
 )
 from pcp_retrieval import IngestCancelledError, PCPIndex, _extract_message_plain_text
 from pcp_web import gather_web_context
+try:
+    import pocket_tts_engine
+except Exception:
+    pocket_tts_engine = None
 from persona import (
     DEFAULT_BLOCKED_PHRASES,
     DEFAULT_PROTECTED_WORDS,
@@ -76,7 +80,7 @@ from persona import (
     strip_builtin_system_prompt,
 )
 
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.6.0"
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 APP_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else Path(__file__).resolve().parent
 RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR))
@@ -234,6 +238,10 @@ BACKEND_NAME, RUNTIME_LLAMA_LIB_DIR = _configure_runtime_backend()
 
 from llama_cpp import Llama, llama_cpp
 from llama_cpp.llama_chat_format import MTMDChatHandler
+try:
+    from llama_cpp.llama_chat_format import Jinja2ChatFormatter
+except Exception:
+    Jinja2ChatFormatter = None
 
 # =====================================================================
 # CONFIGURATION
@@ -278,7 +286,7 @@ BIND_HOST = os.environ.get("GHOST_BIND_HOST", "0.0.0.0")
 LOOPBACK_HOST = "127.0.0.1"
 PORT = _find_available_port(5555)
 MODEL_DIR = APP_DIR / "ghost_models"
-PIPER_MODEL_DIR = APP_DIR / "piper_models"
+POCKET_MODEL_DIR = APP_DIR / "pocket_models"
 PCP_DATA_DIR = APP_DIR / "pcp_data"
 BUNDLED_BGE_DIR = (APP_DIR / "bge_model") if (APP_DIR / "bge_model").is_dir() else (RESOURCE_DIR / "bge_model")
 BUNDLED_STT_DIR = (APP_DIR / "stt_model") if (APP_DIR / "stt_model").is_dir() else (RESOURCE_DIR / "stt_model")
@@ -362,8 +370,8 @@ DEFAULT_SETTINGS = {
     "pcp_enabled": True,
     "system_prompt_enabled": True,
     "pcp_top_k": 4,
-    "tts_engine": "piper",
-    "tts_voice": "silas",
+    "tts_engine": "pocket",
+    "tts_voice": "default",
     "tts_api_url": "http://127.0.0.1:3900",
     "tts_api_model": "tts-1",
     "tts_api_key": "",
@@ -602,8 +610,6 @@ TUNNEL_STATE = TunnelState()
 MODEL_DOWNLOAD_STATE = ModelDownloadState()
 PCP_INDEX: Optional[PCPIndex] = None
 PAIRING_TOKEN: str = ""
-_PIPER_VOICES: Dict[str, Any] = {}
-_PIPER_LOCK = threading.Lock()
 
 
 _HARMONY_OPEN_RE = re.compile(
@@ -651,7 +657,7 @@ def _strip_reasoning_blocks(text: str) -> str:
 
 
 def _clean_text_for_speech(text: str) -> str:
-    """Strip reasoning blocks, code blocks, and Markdown asterisks so Piper speaks naturally."""
+    """Strip reasoning blocks, code blocks, and Markdown asterisks so TTS speaks naturally."""
     cleaned = _strip_reasoning_blocks(str(text))
     cleaned = re.sub(r"```[\s\S]*?```", " ", cleaned)
     cleaned = re.sub(r"`([^`]+)`", r"\1", cleaned)
@@ -659,57 +665,6 @@ def _clean_text_for_speech(text: str) -> str:
     cleaned = re.sub(r"(?m)^#+\s*", "", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned
-
-
-DEFAULT_VOICE_URLS = {
-    "silas": {
-        "onnx": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33/en/en_US/john/medium/en_US-john-medium.onnx",
-        "json": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33/en/en_US/john/medium/en_US-john-medium.onnx.json",
-    },
-    "kara": {
-        "onnx": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33/en/en_US/kristin/medium/en_US-kristin-medium.onnx",
-        "json": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33/en/en_US/kristin/medium/en_US-kristin-medium.onnx.json",
-    },
-}
-
-
-def scan_piper_voices() -> List[Dict[str, str]]:
-    voices: Dict[str, str] = {"silas": "Silas", "kara": "Kara"}
-    search_dirs = [
-        PIPER_MODEL_DIR,
-        RESOURCE_DIR / "piper_models",
-    ]
-    for d in search_dirs:
-        if d.is_dir():
-            for f in sorted(d.glob("*.onnx")):
-                vid = f.stem.lower()
-                if vid not in voices:
-                    voices[vid] = vid.capitalize()
-    return [{"id": k, "label": v} for k, v in voices.items()]
-
-
-def _resolve_piper_model_path(voice_name: str) -> Path:
-    safe_voice = Path(voice_name.strip().lower()).stem
-    candidates = [
-        PIPER_MODEL_DIR / f"{safe_voice}.onnx",
-        RESOURCE_DIR / "piper_models" / f"{safe_voice}.onnx",
-    ]
-    for path in candidates:
-        if path.is_file():
-            return path
-
-    if safe_voice in DEFAULT_VOICE_URLS:
-        PIPER_MODEL_DIR.mkdir(parents=True, exist_ok=True)
-        target_onnx = PIPER_MODEL_DIR / f"{safe_voice}.onnx"
-        target_json = PIPER_MODEL_DIR / f"{safe_voice}.onnx.json"
-        urls = DEFAULT_VOICE_URLS[safe_voice]
-        log.info(f"Downloading Piper voice '{safe_voice}' from Hugging Face to {PIPER_MODEL_DIR} ...")
-        urllib.request.urlretrieve(urls["json"], str(target_json))
-        urllib.request.urlretrieve(urls["onnx"], str(target_onnx))
-        if target_onnx.is_file():
-            return target_onnx
-
-    raise FileNotFoundError(f"Piper voice model '{safe_voice}.onnx' not found in {PIPER_MODEL_DIR}")
 
 
 def _play_wav_on_host(wav_bytes: bytes) -> bool:
@@ -751,70 +706,6 @@ def _play_wav_on_host(wav_bytes: bytes) -> bool:
     except Exception as exc:
         log.warning(f"sounddevice local playback warning: {exc}")
         return False
-
-
-def read_aloud(text: str, voice_name: str = "silas", play_locally: bool = True) -> bytes:
-    """
-    Generates and plays TTS using the local Piper engine.
-    voice_name should be "silas" or "kara" based on the UI button clicked.
-    """
-    cleaned_text = _clean_text_for_speech(text)
-    if not cleaned_text:
-        raise ValueError("No speakable text in message.")
-
-    model_path = _resolve_piper_model_path(voice_name)
-    output_audio = APP_DIR / "current_speech.wav"
-
-    with _PIPER_LOCK:
-        wav_bytes: Optional[bytes] = None
-        try:
-            import piper
-            from piper import PiperVoice
-
-            cache_key = str(model_path.resolve())
-            voice = _PIPER_VOICES.get(cache_key)
-            if voice is None:
-                espeak_candidates = [
-                    RESOURCE_DIR / "piper" / "espeak-ng-data",
-                    Path(piper.__file__).resolve().parent / "espeak-ng-data",
-                ]
-                espeak_dir = next((d for d in espeak_candidates if d.is_dir()), None)
-                if espeak_dir is not None:
-                    voice = PiperVoice.load(model_path, espeak_data_dir=espeak_dir)
-                else:
-                    voice = PiperVoice.load(model_path)
-                _PIPER_VOICES[cache_key] = voice
-
-            buf = io.BytesIO()
-            with wave.open(buf, "wb") as wav_file:
-                voice.synthesize_wav(cleaned_text, wav_file)
-            wav_bytes = buf.getvalue()
-            try:
-                output_audio.write_bytes(wav_bytes)
-            except OSError:
-                pass
-        except Exception as exc:
-            if IS_FROZEN:
-                raise RuntimeError(f"Piper voice synthesis failed: {exc}") from exc
-            log.warning(f"In-process PiperVoice fallback to CLI: {exc}")
-            command = [sys.executable, "-m", "piper", "-m", str(model_path), "-f", str(output_audio)]
-            subprocess.run(
-                command,
-                input=cleaned_text,
-                text=True,
-                capture_output=True,
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-            )
-            if output_audio.is_file():
-                wav_bytes = output_audio.read_bytes()
-
-        if not wav_bytes:
-            raise RuntimeError("Piper did not produce audio output.")
-
-        if play_locally:
-            _play_wav_on_host(wav_bytes)
-
-        return wav_bytes
 
 
 def stop_read_aloud() -> None:
@@ -1621,7 +1512,7 @@ def _normalize_persona_record(raw: dict) -> Optional[dict]:
         "never_forget": str(raw.get("never_forget") or "").strip(),
         "notes": strip_builtin_system_prompt(str(raw.get("notes") or "")),
         "continuity_notes": str(raw.get("continuity_notes") or "").strip(),
-        "tts_voice": str(raw.get("tts_voice") or "silas").strip() or "silas",
+        "tts_voice": str(raw.get("tts_voice") or "default").strip() or "default",
         "preferred_model": str(raw.get("preferred_model") or "").strip(),
         "protected_words": str(raw.get("protected_words") or "").strip(),
         "blocked_phrases": str(raw.get("blocked_phrases") or ""),
@@ -1645,7 +1536,7 @@ def _legacy_default_persona() -> dict:
         "never_forget": "",
         "notes": strip_builtin_system_prompt(settings.get("system_prompt", "")),
         "continuity_notes": "",
-        "tts_voice": str(settings.get("tts_voice") or "silas"),
+        "tts_voice": str(settings.get("tts_voice") or "default"),
         "preferred_model": "",
         "protected_words": str(settings.get("protected_words") or ""),
         "blocked_phrases": str(settings.get("blocked_phrases") or ""),
@@ -2071,7 +1962,7 @@ def _create_persona_entry(
     never_forget: str = "",
     notes: str = "",
     continuity_notes: str = "",
-    tts_voice: str = "silas",
+    tts_voice: str = "default",
     preferred_model: str = "",
     protected_words: str = "",
     blocked_phrases: str = "",
@@ -2096,7 +1987,7 @@ def _create_persona_entry(
             "never_forget": str(never_forget or "").strip(),
             "notes": strip_builtin_system_prompt(str(notes or "")),
             "continuity_notes": str(continuity_notes or "").strip(),
-            "tts_voice": str(tts_voice or "silas").strip() or "silas",
+            "tts_voice": str(tts_voice or "default").strip() or "default",
             "preferred_model": str(preferred_model or "").strip(),
             "protected_words": str(protected_words or "").strip(),
             "blocked_phrases": str(blocked_phrases or ""),
@@ -3556,6 +3447,82 @@ def _build_load_attempts(preflight: Dict[str, Any], context_size: int) -> List[D
     return attempts
 
 
+def _repair_gemma4_chat_template(llm_ref: Any, requested_chat_format: str = "auto") -> Optional[str]:
+    """Repair Gemma 4 GGUFs whose header template uses nonexistent turn tokens instead of vocab specials."""
+    meta = getattr(llm_ref, "metadata", None)
+    if not isinstance(meta, dict):
+        return None
+    if str(meta.get("general.architecture") or "").strip().lower() != "gemma4":
+        return None
+    tpl = meta.get("tokenizer.chat_template")
+    if not isinstance(tpl, str) or not tpl:
+        return None
+
+    def _is_single_special(tok: str) -> bool:
+        try:
+            ids = llm_ref.tokenize(tok.encode("utf-8"), add_bos=False, special=True)
+            return isinstance(ids, list) and len(ids) == 1
+        except Exception:
+            return False
+
+    repaired = tpl
+    changes: List[str] = []
+    if "<start_of_turn>" in repaired and not _is_single_special("<start_of_turn>") and _is_single_special("<|turn>"):
+        repaired = repaired.replace("<start_of_turn>", "<|turn>")
+        changes.append("<start_of_turn> -> <|turn>")
+    if "<end_of_turn>" in repaired and not _is_single_special("<end_of_turn>") and _is_single_special("<turn|>"):
+        repaired = repaired.replace("<end_of_turn>", "<turn|>")
+        changes.append("<end_of_turn> -> <turn|>")
+    if not changes:
+        return None
+
+    meta["tokenizer.chat_template"] = repaired
+    eos_id = llm_ref.token_eos() if hasattr(llm_ref, "token_eos") else -1
+    bos_id = llm_ref.token_bos() if hasattr(llm_ref, "token_bos") else -1
+
+    def _token_text(tid: Any, fallback: str) -> str:
+        if tid is None or int(tid) < 0:
+            return fallback
+        try:
+            model_obj = getattr(llm_ref, "_model", None)
+            if model_obj is not None and hasattr(model_obj, "token_get_text"):
+                piece = model_obj.token_get_text(int(tid))
+                if isinstance(piece, bytes):
+                    dec = piece.decode("utf-8", errors="ignore")
+                    if dec:
+                        return dec
+                elif isinstance(piece, str) and piece:
+                    return piece
+        except Exception:
+            pass
+        try:
+            raw = llm_ref.detokenize([int(tid)])
+            if isinstance(raw, bytes):
+                dec = raw.decode("utf-8", errors="ignore")
+                if dec:
+                    return dec
+        except Exception:
+            pass
+        return fallback
+
+    eos_str = _token_text(eos_id, "<end_of_turn>")
+    bos_str = _token_text(bos_id, "<bos>")
+    handlers = getattr(llm_ref, "_chat_handlers", None)
+    if Jinja2ChatFormatter is not None and isinstance(handlers, dict):
+        handlers["chat_template.default"] = Jinja2ChatFormatter(
+            template=repaired,
+            eos_token=eos_str,
+            bos_token=bos_str,
+            stop_token_ids=[int(eos_id)] if eos_id is not None and int(eos_id) != -1 else [],
+        ).to_chat_handler()
+    if getattr(llm_ref, "chat_handler", None) is None and str(requested_chat_format or "auto").strip().lower() == "auto":
+        llm_ref.chat_format = "chat_template.default"
+
+    summary = f"Auto-repaired Gemma 4 chat template ({', '.join(changes)}) to match model vocabulary."
+    log.info(summary)
+    return summary
+
+
 def load_model(
     filename: str,
     context_size: int,
@@ -3677,12 +3644,15 @@ def load_model(
                 )
 
             llm_ref._init_sampler = _patched_init_sampler
+            repaired_note = _repair_gemma4_chat_template(llm_ref, requested_chat_format=chat_format)
         except Exception as exc:
             log.error(f"Load failed: {exc}")
             log.error(traceback.format_exc())
             unload_current_model()
             raise HTTPException(status_code=500, detail=f"Model load failed: {exc}") from exc
 
+        if repaired_note:
+            preflight.setdefault("warnings", []).append(repaired_note)
         if chosen.get("reason"):
             preflight.setdefault("warnings", []).append(chosen["reason"])
         preflight["n_gpu_layers"] = int(chosen["n_gpu_layers"])
@@ -4228,8 +4198,16 @@ class LoaderSettings(BaseModel):
     pcp_enabled: bool = True
     system_prompt_enabled: bool = True
     pcp_top_k: StrictInt = Field(default=4, ge=1, le=12)
-    tts_engine: Literal["piper", "openai_api"] = "piper"
-    tts_voice: StrictStr = Field(default="silas", min_length=1, max_length=128)
+    tts_engine: Literal["pocket", "openai_api"] = "pocket"
+    tts_voice: StrictStr = Field(default="default", min_length=1, max_length=128)
+
+    @field_validator("tts_engine", mode="before")
+    @classmethod
+    def _migrate_legacy_tts_engine(cls, v: Any) -> str:
+        s = str(v or "").strip().lower()
+        if s in ("", "piper", "kokoro"):
+            return "pocket"
+        return s
     tts_api_url: StrictStr = Field(default="http://127.0.0.1:3900", max_length=500)
     tts_api_model: StrictStr = Field(default="tts-1", max_length=120)
     tts_api_key: StrictStr = Field(default="", max_length=500)
@@ -4276,7 +4254,7 @@ class PersonaCreateRequest(BaseModel):
     never_forget: StrictStr = Field(default="", max_length=8000)
     notes: StrictStr = Field(default="", max_length=8000)
     continuity_notes: StrictStr = Field(default="", max_length=8000)
-    tts_voice: StrictStr = Field(default="silas", min_length=1, max_length=128)
+    tts_voice: StrictStr = Field(default="default", min_length=1, max_length=128)
     preferred_model: StrictStr = Field(default="", max_length=255)
     protected_words: StrictStr = Field(default="", max_length=8000)
     blocked_phrases: Optional[StrictStr] = Field(default=None, max_length=8000)
@@ -4348,11 +4326,21 @@ class ModelDownloadRequest(BaseModel):
 
 class TTSRequest(BaseModel):
     text: StrictStr = Field(min_length=1, max_length=100000)
-    voice: StrictStr = Field(default="silas", max_length=128)
+    voice: StrictStr = Field(default="default", max_length=128)
     play_on_host: Optional[bool] = None
-    engine: Optional[Literal["piper", "openai_api"]] = None
+    engine: Optional[Literal["pocket", "openai_api"]] = None
     api_url: Optional[StrictStr] = Field(default=None, max_length=500)
     api_model: Optional[StrictStr] = Field(default=None, max_length=120)
+
+    @field_validator("engine", mode="before")
+    @classmethod
+    def _migrate_legacy_engine(cls, v: Any) -> Optional[str]:
+        if v is None:
+            return None
+        s = str(v).strip().lower()
+        if s in ("", "piper", "kokoro"):
+            return "pocket"
+        return s
 
 
 _SETTINGS_LOCK = threading.Lock()
@@ -4438,7 +4426,7 @@ def _prepare_ingest_target_persona(
             user_name=user_name or "",
             never_forget=never_forget or "",
             notes=persona_notes or "",
-            tts_voice=(tts_voice or "silas").strip() or "silas",
+            tts_voice=(tts_voice or "default").strip() or "default",
             protected_words=pw_raw,
             blocked_phrases=bp_raw,
             source_type="importing",
@@ -4864,7 +4852,7 @@ def system_info():
             "app_dir": str(APP_DIR),
             "model_dir": str(MODEL_DIR),
             "pcp_data_dir": str(PCP_DATA_DIR),
-            "piper_dir": str(PIPER_MODEL_DIR),
+            "pocket_dir": str(POCKET_MODEL_DIR),
             "stt_dir": str(BUNDLED_STT_DIR),
             "settings_path": str(SETTINGS_PATH),
             "log_path": str(LOG_PATH),
@@ -5106,7 +5094,7 @@ def export_persona_bundle(persona_id: str):
             "format": "ghostpcp-persona-bundle",
             "version": 1,
             "exported_at": datetime.now().isoformat(timespec="seconds"),
-            "app_version": "1.3.0",
+            "app_version": APP_VERSION,
             "persona_name": persona.get("name", persona_id),
         }
         zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
@@ -5172,7 +5160,7 @@ async def import_persona_bundle(file: UploadFile = File(...)):
                 never_forget=str(persona_meta.get("never_forget") or ""),
                 notes=str(persona_meta.get("notes") or ""),
                 continuity_notes=str(persona_meta.get("continuity_notes") or ""),
-                tts_voice=str(persona_meta.get("tts_voice") or "silas"),
+                tts_voice=str(persona_meta.get("tts_voice") or "default"),
                 preferred_model=str(persona_meta.get("preferred_model") or ""),
                 protected_words=str(persona_meta.get("protected_words") or ""),
                 blocked_phrases=str(persona_meta.get("blocked_phrases") or ""),
@@ -5717,8 +5705,15 @@ def remote_qr_svg(target: str = "tunnel"):
 
 
 # =====================================================================
-# PIPER TTS READ-ALOUD ROUTES ("Silas" -> silas, "Kara" -> kara)
+# POCKET TTS ONNX & EXTERNAL OPENAI-COMPATIBLE READ-ALOUD ROUTES
 # =====================================================================
+
+def _normalize_tts_engine_name(raw_engine: Any) -> str:
+    eng = str(raw_engine or "pocket").strip().lower()
+    if eng in ("", "piper", "kokoro"):
+        return "pocket"
+    return eng
+
 
 @app.get("/v1/tts/voices", dependencies=[Depends(verify_access)])
 def tts_voices_endpoint(
@@ -5727,13 +5722,15 @@ def tts_voices_endpoint(
     x_tts_api_key: Optional[str] = Header(default=None),
 ):
     settings = load_settings()
-    chosen_engine = (engine or settings.get("tts_engine") or "piper").strip().lower()
+    chosen_engine = _normalize_tts_engine_name(engine or settings.get("tts_engine") or "pocket")
     if chosen_engine == "openai_api":
         chosen_url = (api_url if api_url is not None else settings.get("tts_api_url")) or "http://127.0.0.1:3900"
         chosen_key = x_tts_api_key if x_tts_api_key is not None else str(settings.get("tts_api_key") or "")
         voices, err = scan_openai_tts_voices(chosen_url, api_key=chosen_key)
         return {"voices": voices, "engine": "openai_api", "api_url": chosen_url, "error": err}
-    return {"voices": scan_piper_voices(), "engine": "piper", "error": None}
+    if pocket_tts_engine is None:
+        return {"voices": [], "engine": "pocket", "error": "Pocket TTS ONNX module is not installed."}
+    return {"voices": pocket_tts_engine.scan_pocket_voices(POCKET_MODEL_DIR), "engine": "pocket", "error": None}
 
 
 @app.post("/v1/tts", dependencies=[Depends(verify_access)])
@@ -5741,7 +5738,7 @@ def tts_endpoint(req: TTSRequest, request: Request):
     is_local_loopback = _is_local_loopback_request(request)
     play_locally = req.play_on_host if req.play_on_host is not None else is_local_loopback
     settings = load_settings()
-    chosen_engine = (req.engine or settings.get("tts_engine") or "piper").strip().lower()
+    chosen_engine = _normalize_tts_engine_name(req.engine or settings.get("tts_engine") or "pocket")
 
     try:
         if chosen_engine == "openai_api":
@@ -5756,7 +5753,12 @@ def tts_endpoint(req: TTSRequest, request: Request):
                 api_key=chosen_key,
             )
         else:
-            wav_bytes = read_aloud(req.text, req.voice, play_locally=False)
+            if pocket_tts_engine is None:
+                raise RuntimeError("Pocket TTS ONNX module is not installed.")
+            cleaned = _clean_text_for_speech(req.text)
+            if not cleaned:
+                raise ValueError("No speakable text in message.")
+            wav_bytes = pocket_tts_engine.synthesize_pocket_wav(cleaned, req.voice, POCKET_MODEL_DIR)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -5776,6 +5778,36 @@ def tts_endpoint(req: TTSRequest, request: Request):
             "X-Played-On-Host": "true" if played_on_host else "false",
         },
     )
+
+
+@app.post("/v1/tts/pocket/enroll", dependencies=[Depends(verify_access)])
+async def tts_pocket_enroll_endpoint(
+    file: UploadFile = File(...),
+    voice_name: str = Form("max"),
+):
+    """Bake a clean audio clip into pocket_models/voices/<name>.npy using Pocket TTS ONNX on CPU."""
+    if pocket_tts_engine is None:
+        raise HTTPException(status_code=501, detail="Pocket TTS ONNX module is not installed.")
+    raw_bytes = await file.read()
+    if not raw_bytes or len(raw_bytes) > 30 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Audio clip is empty or exceeds 30 MB limit.")
+    try:
+        baked = pocket_tts_engine.bake_pocket_voice(
+            raw_bytes,
+            voice_name=voice_name,
+            pocket_dir=POCKET_MODEL_DIR,
+            filename_hint=file.filename or "sample.wav",
+        )
+        return {
+            "status": "baked",
+            **baked,
+            "voices": pocket_tts_engine.scan_pocket_voices(POCKET_MODEL_DIR),
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        log.error(f"Pocket voice bake failed: {exc}")
+        raise HTTPException(status_code=500, detail=f"Voice bake failed: {exc}") from exc
 
 
 @app.post("/v1/tts/stop", dependencies=[Depends(verify_access)])
@@ -6176,6 +6208,86 @@ def _turn_signature(msg: Dict[str, Any]) -> str:
     return hashlib.sha1(f"{role}:{plain[:500]}".encode("utf-8", errors="replace")).hexdigest()
 
 
+def _merge_message_content(first: Any, second: Any) -> Any:
+    """Combine two message contents (plain strings or multimodal content lists)."""
+    if not isinstance(first, list) and not isinstance(second, list):
+        a = str(first or "").strip()
+        b = str(second or "").strip()
+        if a and b:
+            return f"{a}\n\n{b}"
+        return a or b
+
+    def _to_parts(content: Any) -> List[Dict[str, Any]]:
+        if isinstance(content, list):
+            return [dict(p) if isinstance(p, dict) else {"type": "text", "text": str(p)} for p in content]
+        txt = str(content or "").strip()
+        return [{"type": "text", "text": txt}] if txt else []
+
+    merged = _to_parts(first)
+    for part in _to_parts(second):
+        if (
+            str(part.get("type") or "").lower() == "text"
+            and merged
+            and str(merged[-1].get("type") or "").lower() == "text"
+        ):
+            a = str(merged[-1].get("text") or "").strip()
+            b = str(part.get("text") or "").strip()
+            merged[-1]["text"] = f"{a}\n\n{b}" if (a and b) else (a or b)
+        else:
+            merged.append(part)
+    return merged
+
+
+def _normalize_alternating_roles(
+    messages: List[Dict[str, Any]],
+    evicted_out: Optional[List[Dict[str, Any]]] = None,
+) -> List[Dict[str, Any]]:
+    """Enforce single leading system message, initial user turn, and alternating user/assistant roles."""
+    if not messages:
+        return []
+
+    system_parts: List[str] = []
+    dialogue: List[Dict[str, Any]] = []
+    for raw in messages:
+        msg = dict(raw)
+        role = str(msg.get("role") or "").strip().lower()
+        msg["role"] = role
+        content = msg.get("content")
+        if role == "system":
+            txt = _extract_message_plain_text(content).strip()
+            if txt:
+                system_parts.append(txt)
+            continue
+        has_text = bool(_extract_message_plain_text(content).strip())
+        has_imgs = _count_image_parts(content) > 0
+        if not has_text and not has_imgs:
+            continue
+        dialogue.append(msg)
+
+    # Front guard: never start dialogue on an assistant turn (e.g. odd-count trimming/slicing)
+    while dialogue and dialogue[0].get("role") == "assistant":
+        dropped = dialogue.pop(0)
+        if evicted_out is not None:
+            evicted_out.append(dropped)
+
+    # Middle & bottom guard: merge consecutive turns that share the same role
+    normalized_dialogue: List[Dict[str, Any]] = []
+    for msg in dialogue:
+        if normalized_dialogue and normalized_dialogue[-1].get("role") == msg.get("role"):
+            normalized_dialogue[-1]["content"] = _merge_message_content(
+                normalized_dialogue[-1].get("content"),
+                msg.get("content"),
+            )
+        else:
+            normalized_dialogue.append(msg)
+
+    out: List[Dict[str, Any]] = []
+    if system_parts:
+        out.append({"role": "system", "content": "\n\n".join(system_parts)})
+    out.extend(normalized_dialogue)
+    return out
+
+
 def _fit_messages_to_context(
     messages: List[Dict[str, Any]],
     n_ctx: int,
@@ -6192,7 +6304,7 @@ def _fit_messages_to_context(
         return sum(_estimate_message_tokens(m) for m in fitted)
 
     if total_est() <= budget:
-        return fitted
+        return _normalize_alternating_roles(fitted, evicted_out=evicted_out)
 
     for idx in range(len(fitted) - 1):
         msg = fitted[idx]
@@ -6211,6 +6323,12 @@ def _fit_messages_to_context(
         drop_idx = 1 if fitted[0].get("role") == "system" else 0
         dropped = fitted.pop(drop_idx)
         if evicted_out is not None and dropped.get("role") in ("user", "assistant"):
+            evicted_out.append(dropped)
+
+    drop_idx = 1 if (fitted and fitted[0].get("role") == "system") else 0
+    while len(fitted) > drop_idx + 1 and fitted[drop_idx].get("role") == "assistant":
+        dropped = fitted.pop(drop_idx)
+        if evicted_out is not None:
             evicted_out.append(dropped)
 
     if total_est() > budget:
@@ -6242,7 +6360,7 @@ def _fit_messages_to_context(
                     "\n\n[... middle condensed to fit context window ...]\n\n",
                 )
 
-    return fitted
+    return _normalize_alternating_roles(fitted, evicted_out=evicted_out)
 
 
 def _llm_web_query_rewriter(user_prompt: str) -> str:
@@ -6375,18 +6493,23 @@ def _prepare_pcp_messages(req: ChatRequest) -> Tuple[List[Dict[str, Any]], bool]
         latest_user_text,
     ).strip()
     retrieval_query = query_core or latest_user_text
+    extra_retrieval_queries: List[str] = []
     has_prior_turns = False
-    if retrieval_query and len(query_core) < 120 and latest_user_idx is not None:
-        prior_turns: List[str] = []
+    typed_without_file_labels = re.sub(r"(?m)^Attached file:[^\n]*$", "", query_core).strip()
+    query_words = re.findall(r"[a-z0-9]{3,}", typed_without_file_labels.lower())
+    _filler = {"the", "and", "for", "that", "this", "with", "you", "your", "are", "was", "were", "please", "tell", "yes", "now", "just", "really", "actually", "hey", "max", "one"}
+    content_words = [w for w in query_words if w not in _filler]
+    if retrieval_query and len(content_words) <= 2 and len(typed_without_file_labels) < 40 and latest_user_idx is not None:
+        prior_user_turns: List[str] = []
         for msg in raw_messages[:latest_user_idx]:
-            if msg.get("role") in ("user", "assistant"):
-                plain_prior = _extract_message_plain_text(msg.get("content"))
-                cleaned = _strip_reasoning_blocks(plain_prior).strip()
-                if cleaned:
-                    prior_turns.append(cleaned[:200])
-        if prior_turns:
+            if msg.get("role") == "user":
+                plain_prior = _extract_message_plain_text(msg.get("content")).strip()
+                if plain_prior and not _is_trivial_greeting(plain_prior, ""):
+                    prior_user_turns.append(plain_prior[:160])
+        if prior_user_turns:
             has_prior_turns = True
-            retrieval_query = "\n".join(prior_turns[-3:] + [retrieval_query])
+            # Only prepend the prior user turn when the new typed text is genuinely terse/underspecified (e.g. "look harder" / "this one")
+            retrieval_query = prior_user_turns[-1] + "\n" + retrieval_query
 
     configured_custom = strip_builtin_system_prompt(settings.get("system_prompt") or "")
     has_system = raw_messages[0].get("role") == "system"
@@ -6464,6 +6587,18 @@ def _prepare_pcp_messages(req: ChatRequest) -> Tuple[List[Dict[str, Any]], bool]
 
     # Inject Hybrid PCP archive excerpts (skip heavy archival lookup on standalone micro-greetings)
     active_p_name = target_persona.get("name", "") if target_persona is not None else ""
+    if (
+        active_p_name
+        and retrieval_query
+        and re.search(r"\b(?:you|your|yours|yourself)\b", retrieval_query, re.IGNORECASE)
+        and active_p_name.split()[0].lower() not in retrieval_query.lower()
+    ):
+        persona_resolved_query = re.sub(r"\byours?\b", f"{active_p_name}'s", retrieval_query, flags=re.IGNORECASE)
+        persona_resolved_query = re.sub(r"\byourself\b", active_p_name, persona_resolved_query, flags=re.IGNORECASE)
+        persona_resolved_query = re.sub(r"\byou\b", active_p_name, persona_resolved_query, flags=re.IGNORECASE)
+        if persona_resolved_query != retrieval_query:
+            extra_retrieval_queries.append(persona_resolved_query)
+
     skip_for_greeting = (not has_prior_turns) and _is_trivial_greeting(query_core or latest_user_text, active_p_name)
     can_search_index = use_pcp and PCP_INDEX is not None and PCP_INDEX.ready and bool(retrieval_query) and not skip_for_greeting
     if can_search_index and target_persona is not None:
@@ -6473,7 +6608,14 @@ def _prepare_pcp_messages(req: ChatRequest) -> Tuple[List[Dict[str, Any]], bool]
             can_search_index = False
     if can_search_index and PCP_INDEX is not None:
         if hasattr(PCP_INDEX, "search_formatted"):
-            excerpts = PCP_INDEX.search_formatted(retrieval_query, limit=top_k)
+            try:
+                excerpts = PCP_INDEX.search_formatted(
+                    retrieval_query,
+                    limit=top_k,
+                    extra_queries=extra_retrieval_queries,
+                )
+            except TypeError:
+                excerpts = PCP_INDEX.search_formatted(retrieval_query, limit=top_k)
         else:
             excerpts = PCP_INDEX.search(retrieval_query, limit=top_k)
         if excerpts and "ARCHIVE EXCERPTS:" not in _sys_text_now():
@@ -6520,6 +6662,12 @@ def _prepare_pcp_messages(req: ChatRequest) -> Tuple[List[Dict[str, Any]], bool]
                     last_user_msg.get("content"),
                     "\n\n" + reminder,
                 )
+        if use_system_prompt and "[Current local time:" not in last_user_plain:
+            now_clock = datetime.now().strftime("%I:%M %p, %A %Y-%m-%d").lstrip("0")
+            last_user_msg["content"] = _append_text_to_message_content(
+                last_user_msg.get("content"),
+                f"\n[Current local time: {now_clock}]",
+            )
 
     effective_n_ctx = int(STATE.loaded_context_size or settings.get("n_ctx") or 8192)
     effective_max_tokens = int(req.max_tokens or settings.get("max_tokens") or 512)
