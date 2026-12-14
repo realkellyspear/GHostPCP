@@ -309,6 +309,7 @@ class GHostPCPTests(unittest.TestCase):
         forbidden = ("soul", "shard", "resurrection")
         checked_files = [
             ROOT / "ghost_pcp.py",
+            ROOT / "ghosted_foundry.py",
             ROOT / "pcp_ingest.py",
             ROOT / "pcp_retrieval.py",
             ROOT / "pcp_web.py",
@@ -322,6 +323,11 @@ class GHostPCPTests(unittest.TestCase):
             if path.name == "README.md":
                 content = content.replace("https://github.com/realkellyspear/resurrection-portal", "")
                 content = content.replace("[resurrection portal (get ghosted)]", "")
+            if path.name == "ghost_pcp.py":
+                content = content.replace(
+                    "https://colab.research.google.com/github/realkellyspear/resurrection-portal/blob/main/training/get_ghosted_colab.ipynb",
+                    "",
+                )
             for word in forbidden:
                 self.assertNotIn(word, content, f"Forbidden term '{word}' found in {path.name}")
 
@@ -564,6 +570,7 @@ class GHostPCPTests(unittest.TestCase):
 
         source_files = (
             "ghost_pcp.py",
+            "ghosted_foundry.py",
             "pcp_ingest.py",
             "pcp_retrieval.py",
             "pcp_web.py",
@@ -591,6 +598,7 @@ class GHostPCPTests(unittest.TestCase):
                 target.write_text(name, encoding="utf-8")
             for directory, name in (
                 ("assets", "ghost_icon.ico"),
+                ("assets", "ghostie.png"),
                 ("pocket_models", "README.md"),
                 ("stt_model", "README.md"),
                 ("ghost_models", "README.md"),
@@ -618,6 +626,8 @@ class GHostPCPTests(unittest.TestCase):
                 with _zf.ZipFile(archive_path, "r") as zf:
                     names = zf.namelist()
                     self.assertIn("GHostPCP/source/pocket_tts_engine.py", names)
+                    self.assertIn("GHostPCP/source/ghosted_foundry.py", names)
+                    self.assertIn("GHostPCP/assets/ghostie.png", names)
                     self.assertFalse(any(n.endswith(".npy") and "voices/" in n for n in names))
 
             with zipfile.ZipFile(archive_path) as archive:
@@ -3623,6 +3633,523 @@ class GHostPCPTests(unittest.TestCase):
         html_src = (ROOT / "ghost_pcp.html").read_text(encoding="utf-8")
         self.assertIn('while (cleanedHistory.length > 0 && cleanedHistory[0].role === "assistant")', html_src)
         self.assertIn("if (prev && prev.role === cloned.role)", html_src)
+
+    def test_v2_version_and_v1_persona_migration(self):
+        import ghost_pcp
+
+        self.assertEqual(ghost_pcp.APP_VERSION, "2.0.0")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data_dir = root / "pcp_data"
+            data_dir.mkdir(parents=True)
+            (data_dir / "personas" / "v1-silas").mkdir(parents=True)
+            settings_path = root / "settings.json"
+            # V1 personas.json missing preferred_lora and lora_scale
+            v1_registry = {
+                "active_persona_id": "v1-silas",
+                "personas": [
+                    {
+                        "id": "v1-silas",
+                        "name": "Silas",
+                        "folder": "personas/v1-silas",
+                        "user_name": "Kelly",
+                        "preferred_model": "gemma-4-12b.gguf",
+                    }
+                ],
+            }
+            (data_dir / "personas.json").write_text(json.dumps(v1_registry), encoding="utf-8")
+            with patch.object(ghost_pcp, "PCP_DATA_DIR", data_dir), patch.object(
+                ghost_pcp, "SETTINGS_PATH", settings_path
+            ), patch.object(ghost_pcp, "PCP_INDEX", None), patch.object(
+                ghost_pcp, "PAIRING_TOKEN_PATH", data_dir / ".pairing_token"
+            ), patch.object(
+                ghost_pcp, "PCPIndex", lambda d, **kw: PCPIndex(d, cache_dir=d, model=FakeEmbedder(), cache_only=True)
+            ), TestClient(ghost_pcp.app) as client:
+                res = client.get("/v1/personas")
+                self.assertEqual(res.status_code, 200)
+                persona = res.json()["personas"][0]
+                self.assertEqual(persona["preferred_lora"], "")
+                self.assertEqual(persona["lora_scale"], 1.0)
+                self.assertFalse(persona["ghosted_staged"])
+
+                upd = client.put(
+                    "/v1/personas/v1-silas",
+                    json={"preferred_lora": "silas-lora.gguf", "lora_scale": 0.85},
+                )
+                self.assertEqual(upd.status_code, 200)
+                self.assertEqual(upd.json()["persona"]["preferred_lora"], "silas-lora.gguf")
+                self.assertAlmostEqual(upd.json()["persona"]["lora_scale"], 0.85, places=3)
+
+                exported = client.get("/v1/personas/v1-silas/export")
+                self.assertEqual(exported.status_code, 200)
+                imp = client.post(
+                    "/v1/personas/import-bundle",
+                    files={"file": ("silas.zip", exported.content, "application/zip")},
+                )
+                self.assertEqual(imp.status_code, 200)
+                imp_p = imp.json()["persona"]
+                self.assertEqual(imp_p["preferred_lora"], "silas-lora.gguf")
+                self.assertAlmostEqual(imp_p["lora_scale"], 0.85, places=3)
+
+    def test_pcp_ingest_grok_render_strip_and_encrypted_zip_error(self):
+        from pcp_ingest import _ENCRYPTED_ZIP_ERROR
+
+        grok_export = [
+            {
+                "conversation": {"id": "g1", "create_time": "2026-01-10T12:00:00Z"},
+                "responses": [
+                    {"response": {"sender": "human", "message": "Summarize the telemetry log.", "create_time": "2026-01-10T12:00:01Z"}},
+                    {
+                        "response": {
+                            "sender": "ASSISTANT",
+                            "message": (
+                                "Telemetry is nominal.<grok:render card_id=\"c1\" card_type=\"citation\"/>\n\n"
+                                "<grok:render card_id=\"c2\">hidden payload</grok:render>\n\n"
+                                "All channels clear."
+                            ),
+                            "create_time": "2026-01-10T12:00:02Z",
+                        }
+                    },
+                ],
+            }
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "out"
+            summary = ingest_files(
+                file_items=[("grok.json", json.dumps(grok_export).encode("utf-8"))],
+                output_dir=out_dir,
+            )
+            self.assertEqual(summary["interactions_kept"], 1)
+            vol_text = (out_dir / "ghost_pcp_01.md").read_text(encoding="utf-8")
+            self.assertNotIn("grok:render", vol_text.lower())
+            self.assertNotIn("hidden payload", vol_text)
+            self.assertIn("Telemetry is nominal.", vol_text)
+            self.assertIn("All channels clear.", vol_text)
+
+            # Encrypted ZIP raises friendly Character.AI password error
+            import struct
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("message.json", b"{}")
+            raw_zip = bytearray(buf.getvalue())
+            local_off = raw_zip.find(b"PK\x03\x04")
+            cd_off = raw_zip.find(b"PK\x01\x02")
+            struct.pack_into("<H", raw_zip, local_off + 6, struct.unpack_from("<H", raw_zip, local_off + 6)[0] | 0x0001)
+            struct.pack_into("<H", raw_zip, cd_off + 8, struct.unpack_from("<H", raw_zip, cd_off + 8)[0] | 0x0001)
+            with self.assertRaises(ValueError) as ctx:
+                ingest_files(
+                    file_items=[("charai_export.zip", bytes(raw_zip))],
+                    output_dir=Path(tmp) / "out_enc",
+                )
+            self.assertEqual(str(ctx.exception), _ENCRYPTED_ZIP_ERROR)
+
+    def test_ghosted_foundry_chat_slicing_and_author_style_prompt_rotation(self):
+        import ghosted_foundry
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pdir = Path(tmp) / "persona"
+            pdir.mkdir(parents=True)
+
+            # 1. Chat volume extraction + 40% slicing + DPO bouncer
+            chat_lines = ["# **ARCHIVE VOLUME 1**", ""]
+            for i in range(10):
+                chat_lines.extend([
+                    f"**USER [2026-02-01 10:0{i}:00]:** Tell me specifically about project stage {i} and the motel keys.",
+                    "",
+                    f"**AI [2026-02-01 10:0{i}:05]:** Stage {i} kept the brass motel key beneath the neon sign until midnight rain cleared the parking lot and the station radio hummed.",
+                    "",
+                ])
+            (pdir / "ghost_pcp_01.md").write_text("\n".join(chat_lines), encoding="utf-8")
+
+            pairs = ghosted_foundry.extract_pairs_from_pcp_volumes(pdir)
+            self.assertEqual(len(pairs), 10)
+            records, dpo_rows, stats = ghosted_foundry.build_chat_training_datasets(pairs, recent_percent=40.0)
+            self.assertEqual(len(records), 4)
+            self.assertEqual(stats["training_count"], 4)
+            self.assertIn("stage 6", records[0]["conversations"][0]["value"].lower())
+            self.assertGreaterEqual(len(dpo_rows), 1)
+            self.assertEqual(dpo_rows[0]["rejected"], "")
+
+            staged = ghosted_foundry.write_ghosted_stage(pdir, records, dpo_rows, mode="chat", recent_percent=40.0)
+            self.assertTrue(staged["staged"])
+            status = ghosted_foundry.read_ghosted_stage_status(pdir)
+            self.assertTrue(status["staged"])
+            self.assertEqual(status["training_count"], 4)
+
+            # 2. Author Style Mode: multi-paragraph book -> rotated prompts + 100% verbatim prose
+            author_dir = Path(tmp) / "author"
+            author_dir.mkdir(parents=True)
+            paragraphs = []
+            for p_idx in range(18):
+                paragraphs.append(
+                    f"Paragraph {p_idx}: "
+                    + " ".join(
+                        f"rainwashed lantern glass echoed down alley {p_idx} sentence {s}"
+                        for s in range(16)
+                    )
+                    + "."
+                )
+            book_text = (
+                "# **DOCUMENT: Midnight Novel.pdf [2026-02-01 12:00:00]**\n\n"
+                "Copyright 2026 Example Press\n\n"
+                "1\n\n"
+                + "\n\n".join(paragraphs)
+                + "\n\n2\n"
+            )
+            (author_dir / "ghost_pcp_01.md").write_text(book_text, encoding="utf-8")
+            docs = ghosted_foundry.extract_documents_from_pcp_volumes(author_dir)
+            self.assertEqual(len(docs), 1)
+            self.assertEqual(docs[0][0], "Midnight Novel")
+
+            a_records, a_dpo, a_stats = ghosted_foundry.build_author_style_datasets(docs, recent_percent=100.0)
+            self.assertGreaterEqual(len(a_records), 6)
+            self.assertEqual(a_stats["mode"], "author")
+            prompt_prefixes = {
+                row["conversations"][0]["value"].split("\n\n", 1)[0]
+                for row in a_records
+            }
+            self.assertGreaterEqual(len(prompt_prefixes), 5)
+            # Verbatim author prose on gpt side, no page numbers or copyright boilerplate
+            for row in a_records:
+                gpt_val = row["conversations"][1]["value"]
+                self.assertIn(gpt_val, docs[0][1])
+                self.assertNotIn("Copyright 2026", gpt_val)
+            self.assertGreaterEqual(len(a_dpo), 1)
+
+    def test_lora_gguf_validation_tensor_shapes_and_safe_fallback(self):
+        import ghost_pcp
+        from gguf import GGUFWriter
+
+        def _write_base(path: Path, arch: str, in_dim: int = 32, out_dim: int = 64, layers: int = 2):
+            w = GGUFWriter(str(path), arch)
+            w.add_block_count(layers)
+            w.add_embedding_length(in_dim)
+            w.add_head_count(4)
+            w.add_head_count_kv(2)
+            w.add_key_length(in_dim // 4)
+            w.add_value_length(in_dim // 4)
+            w.add_file_type(1)
+            w.add_tensor("token_embd.weight", np.zeros((16, in_dim), dtype=np.float32))
+            for i in range(layers):
+                w.add_tensor(f"blk.{i}.attn_q.weight", np.zeros((out_dim, in_dim), dtype=np.float32))
+                w.add_tensor(f"blk.{i}.attn_k.weight", np.zeros((out_dim, in_dim), dtype=np.float32))
+            w.write_header_to_file()
+            w.write_kv_data_to_file()
+            w.write_tensors_to_file()
+            w.close()
+
+        def _write_lora(path: Path, arch: str, in_dim: int = 32, out_dim: int = 64, rank: int = 4, target_layer: int = 0):
+            w = GGUFWriter(str(path), arch)
+            w.add_string("general.type", "adapter")
+            w.add_string("adapter.type", "lora")
+            w.add_float32("adapter.lora.alpha", float(rank * 2))
+            w.add_tensor(f"blk.{target_layer}.attn_q.weight.lora_a", np.zeros((rank, in_dim), dtype=np.float32))
+            w.add_tensor(f"blk.{target_layer}.attn_q.weight.lora_b", np.zeros((out_dim, rank), dtype=np.float32))
+            w.write_header_to_file()
+            w.write_kv_data_to_file()
+            w.write_tensors_to_file()
+            w.close()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mdir = root / "ghost_models"
+            ldir = mdir / "loras"
+            data_dir = root / "pcp_data"
+            mdir.mkdir(parents=True)
+            ldir.mkdir(parents=True)
+            data_dir.mkdir(parents=True)
+            (data_dir / "personas" / "hero").mkdir(parents=True)
+
+            _write_base(mdir / "gemma4-12b.gguf", "gemma4", in_dim=32, out_dim=64, layers=2)
+            _write_lora(ldir / "match-gemma4-12b.gguf", "gemma4", in_dim=32, out_dim=64, rank=4)
+            _write_lora(ldir / "wrong-arch-qwen2.gguf", "qwen2", in_dim=32, out_dim=64, rank=4)
+            _write_lora(ldir / "wrong-shape-gemma4-e4b.gguf", "gemma4", in_dim=16, out_dim=32, rank=4)
+            _write_lora(ldir / "missing-layer-gemma4.gguf", "gemma4", in_dim=32, out_dim=64, rank=4, target_layer=99)
+            # Also put a LoRA inside MODEL_DIR to confirm scan_models() excludes adapters
+            _write_lora(mdir / "stray-lora.gguf", "gemma4", in_dim=32, out_dim=64, rank=4)
+
+            reg = {
+                "active_persona_id": "hero",
+                "personas": [
+                    {
+                        "id": "hero",
+                        "name": "Hero",
+                        "folder": "personas/hero",
+                        "preferred_model": "gemma4-12b.gguf",
+                        "preferred_lora": "wrong-shape-gemma4-e4b.gguf",
+                        "lora_scale": 0.9,
+                    }
+                ],
+            }
+            (data_dir / "personas.json").write_text(json.dumps(reg), encoding="utf-8")
+
+            with patch.object(ghost_pcp, "MODEL_DIR", mdir), patch.object(
+                ghost_pcp, "LORA_DIR", ldir
+            ), patch.object(ghost_pcp, "PCP_DATA_DIR", data_dir), patch.object(
+                ghost_pcp, "_BASE_GGUF_SHAPES_CACHE", {}
+            ), patch.object(ghost_pcp, "STATE", ghost_pcp.EngineState()):
+                models = ghost_pcp.scan_models()
+                self.assertEqual([m["id"] for m in models], ["gemma4-12b.gguf"])
+                loras = ghost_pcp.scan_loras()
+                self.assertEqual(len(loras), 4)
+
+                ok = ghost_pcp.validate_lora_compatibility("gemma4-12b.gguf", "match-gemma4-12b.gguf")
+                self.assertTrue(ok["compatible"])
+                self.assertEqual(ok["lora_rank"], 4)
+
+                bad_arch = ghost_pcp.validate_lora_compatibility("gemma4-12b.gguf", "wrong-arch-qwen2.gguf")
+                self.assertFalse(bad_arch["compatible"])
+                self.assertIn("architecture", bad_arch["reason"].lower())
+
+                bad_shape = ghost_pcp.validate_lora_compatibility("gemma4-12b.gguf", "wrong-shape-gemma4-e4b.gguf")
+                self.assertFalse(bad_shape["compatible"])
+                self.assertIn("dimension mismatch", bad_shape["reason"].lower())
+
+                bad_layer = ghost_pcp.validate_lora_compatibility("gemma4-12b.gguf", "missing-layer-gemma4.gguf")
+                self.assertFalse(bad_layer["compatible"])
+                self.assertIn("does not exist", bad_layer["reason"].lower())
+
+                class FakeLoadedLlama:
+                    def __init__(self, **kwargs):
+                        self.kwargs = kwargs
+                        self.metadata = {"general.architecture": "gemma4"}
+                        self.chat_format = None
+                        self.chat_handler = None
+                        self._chat_handlers = {}
+                        self._init_sampler = lambda *a, **k: None
+
+                # 1. Pre-load shape mismatch skips LoRA, clears persona preferred_lora, and boots base cleanly
+                with patch.object(ghost_pcp, "Llama", FakeLoadedLlama):
+                    res = ghost_pcp.load_model(
+                        "gemma4-12b.gguf",
+                        2048,
+                        lora_model="wrong-shape-gemma4-e4b.gguf",
+                        lora_scale=0.9,
+                        persona_id="hero",
+                    )
+                    self.assertTrue(res["lora_fallback"])
+                    self.assertIsNone(res["lora_model"])
+                    self.assertIn("Skipped incompatible LoRA", res["lora_warning"])
+                    self.assertIsNone(ghost_pcp.STATE.loaded_lora)
+                    saved_reg = json.loads((data_dir / "personas.json").read_text(encoding="utf-8"))
+                    self.assertEqual(saved_reg["personas"][0]["preferred_lora"], "")
+                    ghost_pcp.unload_current_model()
+
+                # 2. Runtime Llama() init error with compatible LoRA falls back without lora_path and clears preferred_lora
+                ghost_pcp._update_persona_entry("hero", {"preferred_lora": "match-gemma4-12b.gguf"})
+                calls = []
+
+                class FlakyLoraLlama(FakeLoadedLlama):
+                    def __init__(self, **kwargs):
+                        calls.append(dict(kwargs))
+                        if "lora_path" in kwargs:
+                            raise RuntimeError("Failed to set LoRA adapter")
+                        super().__init__(**kwargs)
+
+                with patch.object(ghost_pcp, "Llama", FlakyLoraLlama):
+                    res2 = ghost_pcp.load_model(
+                        "gemma4-12b.gguf",
+                        2048,
+                        lora_model="match-gemma4-12b.gguf",
+                        lora_scale=0.75,
+                        persona_id="hero",
+                    )
+                    self.assertTrue(res2["lora_fallback"])
+                    self.assertIsNone(ghost_pcp.STATE.loaded_lora)
+                    self.assertEqual(len(calls), 2)
+                    self.assertIn("lora_path", calls[0])
+                    self.assertNotIn("lora_path", calls[1])
+                    saved_reg2 = json.loads((data_dir / "personas.json").read_text(encoding="utf-8"))
+                    self.assertEqual(saved_reg2["personas"][0]["preferred_lora"], "")
+                    ghost_pcp.unload_current_model()
+
+                # 3. Clean compatible LoRA mount passes lora_path + lora_scale
+                with patch.object(ghost_pcp, "Llama", FakeLoadedLlama):
+                    res3 = ghost_pcp.load_model(
+                        "gemma4-12b.gguf",
+                        2048,
+                        lora_model="match-gemma4-12b.gguf",
+                        lora_scale=0.8,
+                        persona_id="hero",
+                    )
+                    self.assertFalse(res3["lora_fallback"])
+                    self.assertEqual(ghost_pcp.STATE.loaded_lora, "match-gemma4-12b.gguf")
+                    self.assertAlmostEqual(ghost_pcp.STATE.loaded_lora_scale, 0.8, places=3)
+                    self.assertEqual(ghost_pcp.STATE.llm.kwargs["lora_path"], str(ldir / "match-gemma4-12b.gguf"))
+                    self.assertAlmostEqual(ghost_pcp.STATE.llm.kwargs["lora_scale"], 0.8, places=3)
+                    ghost_pcp.unload_current_model()
+
+    def test_ghosted_foundry_api_endpoints(self):
+        import ghost_pcp
+        from gguf import GGUFWriter
+
+        def _write_min_gguf(path: Path, is_lora: bool = False, is_mmproj: bool = False):
+            w = GGUFWriter(str(path), "clip" if is_mmproj else "gemma4")
+            if is_lora:
+                w.add_string("general.type", "adapter")
+                w.add_string("adapter.type", "lora")
+                w.add_float32("adapter.lora.alpha", 8.0)
+                w.add_tensor("blk.0.attn_q.weight.lora_a", np.zeros((4, 16), dtype=np.float32))
+                w.add_tensor("blk.0.attn_q.weight.lora_b", np.zeros((16, 4), dtype=np.float32))
+            elif is_mmproj:
+                w.add_string("clip.projector_type", "mlp")
+                w.add_tensor("v.patch_embd.weight", np.zeros((4, 4), dtype=np.float32))
+            else:
+                w.add_block_count(1)
+                w.add_embedding_length(16)
+                w.add_head_count(2)
+                w.add_head_count_kv(2)
+                w.add_key_length(8)
+                w.add_value_length(8)
+                w.add_tensor("blk.0.attn_q.weight", np.zeros((16, 16), dtype=np.float32))
+            w.write_header_to_file()
+            w.write_kv_data_to_file()
+            w.write_tensors_to_file()
+            w.close()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mdir = root / "ghost_models"
+            ldir = mdir / "loras"
+            data_dir = root / "pcp_data"
+            downloads_dir = root / "downloads"
+            mdir.mkdir(parents=True)
+            ldir.mkdir(parents=True)
+            data_dir.mkdir(parents=True)
+            downloads_dir.mkdir(parents=True)
+            settings_path = root / "settings.json"
+
+            _write_min_gguf(downloads_dir / "author-base.gguf", is_lora=False)
+            _write_min_gguf(downloads_dir / "author-style-lora.gguf", is_lora=True)
+            _write_min_gguf(downloads_dir / "vision-mmproj.gguf", is_mmproj=True)
+
+            with patch.object(ghost_pcp, "MODEL_DIR", mdir), patch.object(
+                ghost_pcp, "LORA_DIR", ldir
+            ), patch.object(ghost_pcp, "PCP_DATA_DIR", data_dir), patch.object(
+                ghost_pcp, "SETTINGS_PATH", settings_path
+            ), patch.object(ghost_pcp, "PAIRING_TOKEN_PATH", data_dir / ".pairing_token"), patch.object(
+                ghost_pcp, "PCP_INDEX", None
+            ), patch.object(
+                ghost_pcp, "_BASE_GGUF_SHAPES_CACHE", {}
+            ), patch.object(
+                ghost_pcp, "STATE", ghost_pcp.EngineState()
+            ), patch.object(
+                ghost_pcp, "PCPIndex", lambda d, **kw: PCPIndex(d, cache_dir=d, model=FakeEmbedder(), cache_only=kw.get("cache_only", False))
+            ), TestClient(ghost_pcp.app) as client:
+                # 1. Author prose upload via /v1/ghosted/prepare-upload (auto -> author mode)
+                novel = "\n\n".join(
+                    f"Chapter line {i}: " + " ".join(f"lantern harbor fog signal {i} word {j}" for j in range(18)) + "."
+                    for i in range(10)
+                )
+                up_resp = client.post(
+                    "/v1/ghosted/prepare-upload",
+                    data={"persona_name": "AuthorGhost", "mode": "auto", "recent_percent": "40"},
+                    files=[("files", ("novel.txt", novel.encode("utf-8"), "text/plain"))],
+                )
+                self.assertEqual(up_resp.status_code, 200)
+                up_body = up_resp.json()
+                self.assertEqual(up_body["stage"]["mode"], "author")
+                self.assertGreaterEqual(up_body["stage"]["training_count"], 4)
+                pid = up_body["persona"]["id"]
+
+                # 2. /v1/ghosted/status reflects staged dataset
+                st_resp = client.get("/v1/ghosted/status", params={"persona_id": pid})
+                self.assertEqual(st_resp.status_code, 200)
+                st_body = st_resp.json()
+                self.assertTrue(st_body["stage"]["staged"])
+                self.assertIn("recommended_door", st_body["hardware"])
+
+                # 3. Install full base model and LoRA locally (auto-routes + binds)
+                inst_base = client.post(
+                    "/v1/ghosted/install-brain-local",
+                    json={"path": str(downloads_dir / "author-base.gguf"), "persona_id": pid, "bind_to_persona": True},
+                )
+                self.assertEqual(inst_base.status_code, 200)
+                self.assertEqual(inst_base.json()["kind"], "model")
+                self.assertTrue((mdir / "author-base.gguf").is_file())
+
+                inst_lora = client.post(
+                    "/v1/ghosted/install-brain-local",
+                    json={
+                        "path": str(downloads_dir / "author-style-lora.gguf"),
+                        "persona_id": pid,
+                        "bind_to_persona": True,
+                        "lora_scale": 0.9,
+                    },
+                )
+                self.assertEqual(inst_lora.status_code, 200)
+                self.assertEqual(inst_lora.json()["kind"], "lora")
+                self.assertTrue(inst_lora.json()["compatibility"]["compatible"])
+                self.assertTrue((ldir / "author-style-lora.gguf").is_file())
+
+                # mmproj rejected with helpful 400
+                inst_mmproj = client.post(
+                    "/v1/ghosted/install-brain-local",
+                    json={"path": str(downloads_dir / "vision-mmproj.gguf"), "persona_id": pid},
+                )
+                self.assertEqual(inst_mmproj.status_code, 400)
+
+                # 4. /v1/loras & /v1/models list installed LoRA
+                loras_resp = client.get("/v1/loras")
+                self.assertEqual(loras_resp.status_code, 200)
+                self.assertEqual([l["id"] for l in loras_resp.json()["data"]], ["author-style-lora.gguf"])
+                models_resp = client.get("/v1/models")
+                self.assertEqual(models_resp.status_code, 200)
+                self.assertEqual([m["id"] for m in models_resp.json()["data"]], ["author-base.gguf"])
+                self.assertEqual([l["id"] for l in models_resp.json()["loras"]], ["author-style-lora.gguf"])
+
+                # 5. Re-slice chat persona via /v1/ghosted/prepare-persona
+                chat_export = json.dumps([
+                    {
+                        "title": "Chat",
+                        "mapping": {
+                            "r": {"id": "r", "parent": None, "children": ["u1"]},
+                            "u1": {"id": "u1", "parent": "r", "children": ["a1"], "message": {"author": {"role": "user"}, "content": {"content_type": "text", "parts": ["Remember the old radio tower on Ridge 4?"]}}},
+                            "a1": {"id": "a1", "parent": "u1", "children": [], "message": {"author": {"role": "assistant"}, "content": {"content_type": "text", "parts": ["Yeah, the copper repeater on Ridge 4 still hums whenever storm clouds roll over the valley."]}}},
+                        },
+                    }
+                ]).encode("utf-8")
+                chat_up = client.post(
+                    "/v1/ghosted/prepare-upload",
+                    data={"persona_name": "ChatGhost", "mode": "chat", "recent_percent": "100"},
+                    files=[("files", ("conversations.json", chat_export, "application/json"))],
+                )
+                self.assertEqual(chat_up.status_code, 200)
+                chat_pid = chat_up.json()["persona"]["id"]
+                prep_resp = client.post(
+                    "/v1/ghosted/prepare-persona",
+                    json={"persona_id": chat_pid, "mode": "chat", "recent_percent": 100.0},
+                )
+                self.assertEqual(prep_resp.status_code, 200)
+                self.assertEqual(prep_resp.json()["stage"]["mode"], "chat")
+                self.assertEqual(prep_resp.json()["stage"]["training_count"], 1)
+
+    def test_v2_ui_foundry_lora_and_packaging_guards(self):
+        self.assertTrue((ROOT / "assets" / "ghostie.png").is_file())
+        html_src = (ROOT / "ghost_pcp.html").read_text(encoding="utf-8")
+        for marker in (
+            'id="nav-ghosted-button"',
+            "/assets/ghostie.png",
+            'id="persona-ghosted-shortcut-btn"',
+            'id="ghosted-modal"',
+            'id="lora-select"',
+            'id="lora-scale-slider"',
+            'id="edit-persona-lora"',
+            'id="profile-lora-select"',
+            "1 to 4 minutes",
+            "renderGhostedPathControl",
+            "if (isLocalClient)",
+        ):
+            self.assertIn(marker, html_src, f"Missing UI marker: {marker}")
+
+        build_src = (ROOT / "build_pcp.py").read_text(encoding="utf-8")
+        self.assertIn("ghostie.png", build_src)
+        self.assertIn('"ghosted_foundry"', build_src)
+
+        pkg_src = (ROOT / "package_release.py").read_text(encoding="utf-8")
+        self.assertIn('"ghosted_foundry.py"', pkg_src)
+        self.assertIn("ghostie.png", pkg_src)
+        self.assertIn("GHostPCP-v2.0.0-win64.zip", pkg_src)
 
 
 if __name__ == "__main__":

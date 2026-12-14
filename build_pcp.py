@@ -107,13 +107,21 @@ def _copy_external_backends() -> list[str]:
 
 def build() -> None:
     models = HERE / "ghost_models"
+    loras = models / "loras"
     html = HERE / "ghost_pcp.html"
     icon = HERE / "assets" / "ghost_icon.ico"
+    ghostie_icon = HERE / "assets" / "ghostie.png"
+    foundry_mod = HERE / "ghosted_foundry.py"
     models.mkdir(parents=True, exist_ok=True)
+    loras.mkdir(parents=True, exist_ok=True)
     if not html.is_file():
         raise FileNotFoundError(f"UI file not found: {html}")
     if not icon.is_file():
         raise FileNotFoundError(f"App icon not found: {icon}")
+    if not ghostie_icon.is_file():
+        raise FileNotFoundError(f"Sidebar icon not found: {ghostie_icon}")
+    if not foundry_mod.is_file():
+        raise FileNotFoundError(f"Foundry module not found: {foundry_mod}")
 
     backends = _copy_external_backends()
     print(f"[build] external backends staged: {', '.join(backends)}")
@@ -160,6 +168,7 @@ def build() -> None:
         "--hidden-import", "webview.platforms.winforms",
         "--hidden-import", "safetensors.numpy",
         "--hidden-import", "tokenizers",
+        "--hidden-import", "ghosted_foundry",
         "--hidden-import", "pocket_tts_engine",
         "--hidden-import", "scipy.signal",
         "--hidden-import", "qrcode.image.svg",

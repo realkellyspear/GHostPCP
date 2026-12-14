@@ -212,6 +212,7 @@ def stage_clean_sandbox(sandbox_dir: Path, link_sample_gguf: bool = True) -> Non
     link_or_copy(ROOT / "LICENSE", sandbox_dir / "LICENSE")
     source_files = (
         "ghost_pcp.py",
+        "ghosted_foundry.py",
         "pcp_ingest.py",
         "pcp_retrieval.py",
         "pcp_web.py",
@@ -222,6 +223,10 @@ def stage_clean_sandbox(sandbox_dir: Path, link_sample_gguf: bool = True) -> Non
         "package_release.py",
         "requirements.txt",
     )
+    if not (ROOT / "assets" / "ghostie.png").is_file():
+        raise FileNotFoundError(f"Required asset missing: {ROOT / 'assets' / 'ghostie.png'}")
+    if not (ROOT / "ghosted_foundry.py").is_file():
+        raise FileNotFoundError(f"Required source module missing: {ROOT / 'ghosted_foundry.py'}")
     for name in source_files:
         source = ROOT / name
         if source.is_file():
@@ -274,9 +279,14 @@ def stage_clean_sandbox(sandbox_dir: Path, link_sample_gguf: bool = True) -> Non
             if f.is_file() and f.suffix.lower() != ".part":
                 link_or_copy(f, pocket_dest / "english_2026-04" / f.name)
 
-    # Empty pcp_data and ghost_models
+    # Empty pcp_data, ghost_models, and ghost_models/loras
     (sandbox_dir / "pcp_data").mkdir(parents=True, exist_ok=True)
+    (sandbox_dir / "ghost_models" / "loras").mkdir(parents=True, exist_ok=True)
     link_or_copy(ROOT / "ghost_models" / "README.md", sandbox_dir / "ghost_models" / "README.md")
+    if not (sandbox_dir / "assets" / "ghostie.png").is_file():
+        raise FileNotFoundError("Staged release sandbox is missing assets/ghostie.png")
+    if not (sandbox_dir / "source" / "ghosted_foundry.py").is_file():
+        raise FileNotFoundError("Staged release sandbox is missing source/ghosted_foundry.py")
 
     # Synthetic sample ChatGPT export for instant testing
     build_sample_chatgpt_export(sandbox_dir / "sample_chatgpt_export.zip")
@@ -304,8 +314,9 @@ def build_release_zip(sandbox_dir: Path, zip_path: Path) -> None:
             rel = file_path.relative_to(sandbox_dir)
             arcname = str(Path("GHostPCP") / rel)
             zf.write(file_path, arcname)
-        # Ensure empty pcp_data/ directory entry exists
+        # Ensure empty pcp_data/ and ghost_models/loras/ directory entries exist
         zf.writestr("GHostPCP/pcp_data/", "")
+        zf.writestr("GHostPCP/ghost_models/loras/", "")
 
 
 if __name__ == "__main__":
@@ -316,7 +327,7 @@ if __name__ == "__main__":
     print(f"Staging clean first-time-user test folder at: {sandbox}")
     stage_clean_sandbox(sandbox, link_sample_gguf=True)
 
-    release_zip = ROOT.parent / "GHostPCP-v1.6.0-win64.zip"
+    release_zip = ROOT.parent / "GHostPCP-v2.0.0-win64.zip"
     print(f"Packaging distributable GitHub Release archive: {release_zip} ...")
     build_release_zip(sandbox, release_zip)
     print(f"Done! Release zip size: {release_zip.stat().st_size / (1024**2):.1f} MB")

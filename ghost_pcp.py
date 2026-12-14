@@ -58,6 +58,7 @@ from starlette.background import BackgroundTask
 from gguf import GGUFReader, LlamaFileType
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator, model_validator
 
+import ghosted_foundry
 from pcp_ingest import (
     discover_source_paths,
     extract_pairs_from_data,
@@ -80,7 +81,8 @@ from persona import (
     strip_builtin_system_prompt,
 )
 
-APP_VERSION = "1.6.0"
+APP_VERSION = "2.0.0"
+GHOSTED_COLAB_URL = "https://colab.research.google.com/github/realkellyspear/resurrection-portal/blob/main/training/Get_GHoSTeD_Colab.ipynb"
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 APP_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else Path(__file__).resolve().parent
 RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR))
@@ -286,6 +288,7 @@ BIND_HOST = os.environ.get("GHOST_BIND_HOST", "0.0.0.0")
 LOOPBACK_HOST = "127.0.0.1"
 PORT = _find_available_port(5555)
 MODEL_DIR = APP_DIR / "ghost_models"
+LORA_DIR = MODEL_DIR / "loras"
 POCKET_MODEL_DIR = APP_DIR / "pocket_models"
 PCP_DATA_DIR = APP_DIR / "pcp_data"
 BUNDLED_BGE_DIR = (APP_DIR / "bge_model") if (APP_DIR / "bge_model").is_dir() else (RESOURCE_DIR / "bge_model")
@@ -360,6 +363,8 @@ DRY_DEFAULT_SEQUENCE_BREAKERS = ["\n", ":", "\"", "*", "{", "}", ","]
 
 DEFAULT_SETTINGS = {
     "model": "Qwen3-14B-Q5_K_M.gguf",
+    "lora_model": "",
+    "lora_scale": 1.0,
     "mmproj_model": "auto",
     "chat_format": "auto",
     "auto_mount_model": True,
@@ -496,6 +501,9 @@ class EngineState:
         self.loaded_chat_format: Optional[str] = None
         self.loaded_mmproj: Optional[str] = None
         self.loaded_vision_capable: bool = False
+        self.loaded_lora: Optional[str] = None
+        self.loaded_lora_scale: float = 1.0
+        self.last_lora_warning: Optional[str] = None
         self.loaded_vram_bytes: int = 0
         self.loading_model: Optional[str] = None
         self.locked = False
@@ -1493,6 +1501,16 @@ def _slugify_persona_id(name: str, existing_ids: Set[str]) -> str:
     return candidate
 
 
+def _clamp_lora_scale(value: Any, default: float = 1.0) -> float:
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return default
+    if num != num:
+        return default
+    return max(0.0, min(2.0, round(num, 3)))
+
+
 def _normalize_persona_record(raw: dict) -> Optional[dict]:
     if not isinstance(raw, dict):
         return None
@@ -1514,6 +1532,8 @@ def _normalize_persona_record(raw: dict) -> Optional[dict]:
         "continuity_notes": str(raw.get("continuity_notes") or "").strip(),
         "tts_voice": str(raw.get("tts_voice") or "default").strip() or "default",
         "preferred_model": str(raw.get("preferred_model") or "").strip(),
+        "preferred_lora": str(raw.get("preferred_lora") or "").strip(),
+        "lora_scale": _clamp_lora_scale(raw.get("lora_scale", 1.0)),
         "protected_words": str(raw.get("protected_words") or "").strip(),
         "blocked_phrases": str(raw.get("blocked_phrases") or ""),
         "source_type": str(raw.get("source_type") or "custom").strip(),
@@ -1538,6 +1558,8 @@ def _legacy_default_persona() -> dict:
         "continuity_notes": "",
         "tts_voice": str(settings.get("tts_voice") or "default"),
         "preferred_model": "",
+        "preferred_lora": "",
+        "lora_scale": 1.0,
         "protected_words": str(settings.get("protected_words") or ""),
         "blocked_phrases": str(settings.get("blocked_phrases") or ""),
         "source_type": "existing",
@@ -1964,6 +1986,8 @@ def _create_persona_entry(
     continuity_notes: str = "",
     tts_voice: str = "default",
     preferred_model: str = "",
+    preferred_lora: str = "",
+    lora_scale: float = 1.0,
     protected_words: str = "",
     blocked_phrases: str = "",
     source_type: str = "custom",
@@ -1989,6 +2013,8 @@ def _create_persona_entry(
             "continuity_notes": str(continuity_notes or "").strip(),
             "tts_voice": str(tts_voice or "default").strip() or "default",
             "preferred_model": str(preferred_model or "").strip(),
+            "preferred_lora": str(preferred_lora or "").strip(),
+            "lora_scale": _clamp_lora_scale(lora_scale, 1.0),
             "protected_words": str(protected_words or "").strip(),
             "blocked_phrases": str(blocked_phrases or ""),
             "source_type": str(source_type or "custom").strip() or "custom",
@@ -2020,6 +2046,7 @@ def _update_persona_entry(persona_id: str, updates: Dict[str, Any]) -> dict:
             "continuity_notes",
             "tts_voice",
             "preferred_model",
+            "preferred_lora",
             "protected_words",
             "blocked_phrases",
             "source_type",
@@ -2033,6 +2060,8 @@ def _update_persona_entry(persona_id: str, updates: Dict[str, Any]) -> dict:
                 if key == "name" and not val:
                     continue
                 rec[key] = val
+        if "lora_scale" in updates and updates["lora_scale"] is not None:
+            rec["lora_scale"] = _clamp_lora_scale(updates["lora_scale"], rec.get("lora_scale", 1.0))
         if "passage_count" in updates and updates["passage_count"] is not None:
             rec["passage_count"] = int(updates["passage_count"])
         rec["updated_at"] = datetime.now().isoformat(timespec="seconds")
@@ -2055,6 +2084,7 @@ def _persona_summary(persona: dict, active_id: Optional[str]) -> dict:
         ready = bool(vol_files) and (folder_path / "embeddings.npz").is_file()
     facts_count = len(_load_persona_facts(folder_path)) if folder_path.is_dir() else 0
     threads_count = len(list((_threads_dir(folder_path)).glob("*.json"))) if _threads_dir(folder_path).is_dir() else 0
+    ghosted_staged = bool((folder_path / "ghosted" / "training_data.jsonl").is_file())
     return {
         **persona,
         "active": is_active,
@@ -2064,6 +2094,7 @@ def _persona_summary(persona: dict, active_id: Optional[str]) -> dict:
         "ready": ready,
         "facts_count": facts_count,
         "threads_count": threads_count,
+        "ghosted_staged": ghosted_staged,
     }
 
 
@@ -2513,6 +2544,316 @@ def _resolve_model_parts(filename: str) -> Tuple[List[Path], int]:
     return parts, total
 
 
+def _normalize_lora_name(lora_model: Optional[str]) -> str:
+    req = str(lora_model or "").strip()
+    if not req or req.lower() in ("none", "off", "disabled"):
+        return ""
+    return req
+
+
+def inspect_gguf_kind(path: Path, include_pairs: bool = False) -> Dict[str, Any]:
+    """Inspect a GGUF file header and tensors to classify model vs LoRA adapter vs mmproj."""
+    target = Path(path)
+    try:
+        file_size_bytes = target.stat().st_size
+    except OSError:
+        file_size_bytes = 0
+
+    base_result: Dict[str, Any] = {
+        "id": target.name,
+        "kind": "invalid",
+        "valid_gguf": False,
+        "is_lora": False,
+        "is_mmproj": False,
+        "architecture": "",
+        "adapter_type": "",
+        "lora_alpha": None,
+        "lora_rank": 0,
+        "tensor_count": 0,
+        "file_size_bytes": file_size_bytes,
+        "size_mb": round(file_size_bytes / (1024 ** 2), 2),
+        "error": "",
+    }
+    if include_pairs:
+        base_result["lora_pairs"] = {}
+
+    if not target.is_file():
+        base_result["error"] = f"File not found: {target.name}"
+        return base_result
+
+    try:
+        with open(target, "rb") as hdr:
+            if hdr.read(4) != b"GGUF":
+                base_result["error"] = "File does not have a valid GGUF magic header."
+                return base_result
+    except OSError as exc:
+        base_result["error"] = str(exc)
+        return base_result
+
+    try:
+        reader = GGUFReader(target)
+        general_type = str(_gguf_value(reader, "general.type") or "").strip().lower()
+        adapter_type = str(_gguf_value(reader, "adapter.type") or "").strip().lower()
+        architecture = str(_gguf_value(reader, "general.architecture") or "").strip()
+        alpha_raw = _gguf_value(reader, "adapter.lora.alpha")
+        lora_alpha = float(alpha_raw) if alpha_raw is not None else None
+        clip_proj = _gguf_value(reader, "clip.projector_type")
+
+        lora_pairs: Dict[str, Dict[str, Tuple[int, ...]]] = {}
+        lora_rank = 0
+        for tensor in reader.tensors:
+            tname = str(tensor.name)
+            tshape = tuple(int(d) for d in tensor.shape)
+            if tname.endswith(".lora_a"):
+                stem = tname[:-len(".lora_a")]
+                lora_pairs.setdefault(stem, {})["a"] = tshape
+                if not lora_rank and len(tshape) >= 2:
+                    lora_rank = min(tshape[0], tshape[1])
+            elif tname.endswith(".lora_b"):
+                stem = tname[:-len(".lora_b")]
+                lora_pairs.setdefault(stem, {})["b"] = tshape
+                if not lora_rank and len(tshape) >= 2:
+                    lora_rank = min(tshape[0], tshape[1])
+
+        is_lora = (
+            general_type == "adapter"
+            or adapter_type == "lora"
+            or bool(lora_pairs)
+        )
+        is_mmproj = (
+            _is_mmproj_filename(target.name)
+            or architecture.lower() == "clip"
+            or clip_proj is not None
+        )
+        kind = "lora" if is_lora else ("mmproj" if is_mmproj else "model")
+        result: Dict[str, Any] = {
+            **base_result,
+            "kind": kind,
+            "valid_gguf": True,
+            "is_lora": is_lora,
+            "is_mmproj": is_mmproj,
+            "architecture": architecture,
+            "adapter_type": adapter_type or ("lora" if is_lora else ""),
+            "lora_alpha": lora_alpha,
+            "lora_rank": lora_rank,
+            "tensor_count": len(reader.tensors),
+        }
+        if include_pairs:
+            result["lora_pairs"] = lora_pairs
+        return result
+    except Exception as exc:
+        base_result["error"] = f"Could not read GGUF metadata: {exc}"
+        return base_result
+
+
+def scan_loras() -> List[Dict[str, Any]]:
+    if not LORA_DIR.exists():
+        LORA_DIR.mkdir(parents=True, exist_ok=True)
+    loras: List[Dict[str, Any]] = []
+    for f in sorted(LORA_DIR.glob("*.gguf")):
+        info = inspect_gguf_kind(f, include_pairs=False)
+        try:
+            created = int(f.stat().st_mtime)
+        except OSError:
+            created = 0
+        loras.append({
+            "id": f.name,
+            "object": "lora",
+            "created": created,
+            "size_mb": info["size_mb"],
+            "file_size_bytes": info["file_size_bytes"],
+            "architecture": info["architecture"] or "unknown",
+            "adapter_type": info["adapter_type"] or "lora",
+            "lora_rank": info["lora_rank"],
+            "lora_alpha": info["lora_alpha"],
+            "tensor_count": info["tensor_count"],
+            "valid_gguf": bool(info["valid_gguf"] and info["is_lora"]),
+            "error": info["error"],
+        })
+    return loras
+
+
+_BASE_GGUF_SHAPES_CACHE: Dict[
+    Tuple[Tuple[str, int, int], ...],
+    Tuple[str, Dict[str, Tuple[int, ...]]],
+] = {}
+
+
+def _looks_like_gguf_adapter_header(path: Path, file_size_bytes: int) -> bool:
+    """Fast 8 KB header sniff so scan_models() avoids full GGUFReader parsing on multi-GB models."""
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(8192)
+    except OSError:
+        return False
+    if b"adapter.type" in head:
+        return True
+    if b"general.type" in head and b"adapter" in head:
+        return True
+    if file_size_bytes <= 256 * 1024 * 1024 and b".lora_a" in head:
+        return True
+    return False
+
+
+def _extract_base_gguf_shapes(
+    model_parts: Sequence[Path],
+    part_readers: Optional[Sequence[GGUFReader]] = None,
+) -> Tuple[str, Dict[str, Tuple[int, ...]]]:
+    sig = tuple(
+        (str(p.resolve()), p.stat().st_size, p.stat().st_mtime_ns)
+        for p in model_parts
+    )
+    if part_readers is None and sig in _BASE_GGUF_SHAPES_CACHE:
+        return _BASE_GGUF_SHAPES_CACHE[sig]
+
+    readers = list(part_readers) if part_readers is not None else [GGUFReader(p) for p in model_parts]
+    base_arch = str(_gguf_value(readers[0], "general.architecture") or "").strip().lower()
+    base_shapes: Dict[str, Tuple[int, ...]] = {
+        str(tensor.name): tuple(int(d) for d in tensor.shape)
+        for pr in readers
+        for tensor in pr.tensors
+    }
+    if len(_BASE_GGUF_SHAPES_CACHE) > 32:
+        _BASE_GGUF_SHAPES_CACHE.clear()
+    _BASE_GGUF_SHAPES_CACHE[sig] = (base_arch, base_shapes)
+    return base_arch, base_shapes
+
+
+def validate_lora_compatibility(
+    base_model_filename: str,
+    lora_filename: str,
+    part_readers: Optional[Sequence[GGUFReader]] = None,
+) -> Dict[str, Any]:
+    """Validate that a LoRA GGUF matches the base GGUF architecture and exact tensor shapes."""
+    req = _normalize_lora_name(lora_filename)
+    if not req:
+        return {"compatible": True, "reason": "", "checked_tensors": 0}
+    if "/" in req or "\\" in req or ".." in req:
+        return {"compatible": False, "reason": "Invalid LoRA filename.", "checked_tensors": 0}
+    lora_path = LORA_DIR / req
+    if not lora_path.is_file():
+        return {
+            "compatible": False,
+            "reason": f"LoRA adapter '{req}' was not found in ./ghost_models/loras.",
+            "checked_tensors": 0,
+        }
+
+    lora_info = inspect_gguf_kind(lora_path, include_pairs=True)
+    if not lora_info["valid_gguf"]:
+        return {
+            "compatible": False,
+            "reason": lora_info["error"] or f"'{req}' is not a valid GGUF file.",
+            "checked_tensors": 0,
+        }
+    if not lora_info["is_lora"] or not lora_info["lora_pairs"]:
+        return {
+            "compatible": False,
+            "reason": f"'{req}' does not contain LoRA adapter tensors (.lora_a/.lora_b).",
+            "checked_tensors": 0,
+        }
+
+    try:
+        model_parts, _ = _resolve_model_parts(base_model_filename)
+        base_arch, base_shapes = _extract_base_gguf_shapes(model_parts, part_readers=part_readers)
+    except Exception as exc:
+        return {
+            "compatible": False,
+            "reason": f"Could not inspect base model '{base_model_filename}': {exc}",
+            "checked_tensors": 0,
+        }
+
+    lora_arch = str(lora_info.get("architecture") or "").strip().lower()
+    if lora_arch and base_arch and lora_arch != base_arch:
+        return {
+            "compatible": False,
+            "reason": f"LoRA architecture '{lora_arch}' does not match base model architecture '{base_arch}'.",
+            "architecture": lora_arch,
+            "base_architecture": base_arch,
+            "checked_tensors": 0,
+        }
+
+    checked = 0
+    for target_name, pair in lora_info["lora_pairs"].items():
+        resolved_name = target_name
+        if resolved_name not in base_shapes and not resolved_name.endswith(".weight"):
+            alt_name = f"{resolved_name}.weight"
+            if alt_name in base_shapes:
+                resolved_name = alt_name
+        if resolved_name not in base_shapes:
+            return {
+                "compatible": False,
+                "reason": (
+                    f"LoRA targets tensor '{target_name}' which does not exist in '{base_model_filename}' "
+                    "(layer count or model variant mismatch)."
+                ),
+                "architecture": lora_arch or base_arch,
+                "checked_tensors": checked,
+            }
+
+        bshape = base_shapes[resolved_name]
+        ashape = pair.get("a")
+        b_lora_shape = pair.get("b")
+        if not ashape or not b_lora_shape:
+            return {
+                "compatible": False,
+                "reason": f"LoRA adapter '{req}' is missing paired .lora_a/.lora_b tensors for '{target_name}'.",
+                "architecture": lora_arch or base_arch,
+                "checked_tensors": checked,
+            }
+        if (
+            len(bshape) < 2
+            or len(ashape) != len(bshape)
+            or len(b_lora_shape) != len(bshape)
+            or ashape[0] != bshape[0]
+            or b_lora_shape[1] != bshape[1]
+            or ashape[1] != b_lora_shape[0]
+            or ashape[2:] != bshape[2:]
+            or b_lora_shape[2:] != bshape[2:]
+        ):
+            return {
+                "compatible": False,
+                "reason": (
+                    f"LoRA tensor dimension mismatch on '{resolved_name}': base expects {bshape}, "
+                    f"but LoRA has lora_a={ashape}, lora_b={b_lora_shape} "
+                    "(wrong model size/variant, e.g. E4B LoRA on 12B base)."
+                ),
+                "architecture": lora_arch or base_arch,
+                "checked_tensors": checked,
+            }
+        checked += 1
+
+    if checked == 0:
+        return {
+            "compatible": False,
+            "reason": f"LoRA '{req}' contained no verifiable tensor pairs.",
+            "checked_tensors": 0,
+        }
+    return {
+        "compatible": True,
+        "reason": "",
+        "architecture": lora_arch or base_arch,
+        "base_architecture": base_arch,
+        "lora_rank": lora_info["lora_rank"],
+        "lora_alpha": lora_info["lora_alpha"],
+        "checked_tensors": checked,
+    }
+
+
+def _clear_persona_preferred_lora(lora_filename: str, persona_id: Optional[str] = None) -> List[str]:
+    """Unset preferred_lora on the target/active persona when a LoRA fails compatibility or init."""
+    if not lora_filename or not _personas_registry_path().is_file():
+        return []
+    reg = _load_persona_registry()
+    target_id = persona_id or reg.get("active_persona_id")
+    cleared: List[str] = []
+    if target_id:
+        persona = _get_persona_by_id(target_id, reg)
+        if persona and str(persona.get("preferred_lora") or "").strip() == lora_filename:
+            _update_persona_entry(target_id, {"preferred_lora": ""})
+            cleared.append(target_id)
+    return cleared
+
+
 def scan_models() -> List[Dict[str, Any]]:
     if not MODEL_DIR.exists():
         MODEL_DIR.mkdir(parents=True, exist_ok=True)
@@ -2564,6 +2905,11 @@ def scan_models() -> List[Dict[str, Any]]:
                 valid_gguf = hdr.read(4) == b"GGUF"
         except OSError:
             valid_gguf = False
+
+        if valid_gguf and not split_info and _looks_like_gguf_adapter_header(f, file_size_bytes):
+            kind_info = inspect_gguf_kind(f, include_pairs=False)
+            if kind_info.get("is_lora"):
+                continue
 
         auto_mmproj = _find_paired_mmproj(f.name, "auto", strict=False)
         models.append({
@@ -2834,6 +3180,8 @@ def preflight_model(
     context_size: int,
     mmproj_model: str = "auto",
     credit_vram_bytes: int = 0,
+    lora_model: str = "",
+    lora_scale: float = 1.0,
 ) -> dict:
     model_parts, part_count = _resolve_model_parts(filename)
     path = model_parts[0]
@@ -3138,6 +3486,20 @@ def preflight_model(
         kv_vram_used = kv_cache_bytes if offload_kqv else 0
         predicted_gpu_bytes = gpu_non_layer_bytes + gpu_weight_bytes + kv_vram_used + compute_reserve_bytes
 
+    clean_lora = _normalize_lora_name(lora_model)
+    clamped_lora_scale = _clamp_lora_scale(lora_scale, 1.0)
+    lora_compatibility: Optional[Dict[str, Any]] = None
+    if clean_lora:
+        lora_compatibility = validate_lora_compatibility(
+            filename,
+            clean_lora,
+            part_readers=part_readers,
+        )
+        if not lora_compatibility.get("compatible"):
+            warnings.append(
+                f"LoRA '{clean_lora}' is incompatible with '{filename}': {lora_compatibility.get('reason')}"
+            )
+
     return {
         "model": filename,
         "backend": BACKEND_NAME,
@@ -3171,6 +3533,9 @@ def preflight_model(
         "mmproj_model": paired_mmproj,
         "mmproj_bytes": mmproj_bytes,
         "vision_capable": bool(paired_mmproj),
+        "lora_model": clean_lora or None,
+        "lora_scale": clamped_lora_scale if clean_lora else 1.0,
+        "lora_compatibility": lora_compatibility,
         "warnings": warnings,
         "estimate_note": "Tensor bytes read across all GGUF files; KV & SSM reserves scaled to hardware VRAM + RAM.",
     }
@@ -3201,6 +3566,9 @@ def unload_current_model() -> None:
         STATE.loaded_chat_format = None
         STATE.loaded_mmproj = None
         STATE.loaded_vision_capable = False
+        STATE.loaded_lora = None
+        STATE.loaded_lora_scale = 1.0
+        STATE.last_lora_warning = None
         STATE.loaded_vram_bytes = 0
 
         for _ in range(3):
@@ -3528,12 +3896,17 @@ def load_model(
     context_size: int,
     chat_format: str = "auto",
     mmproj_model: str = "auto",
+    lora_model: str = "",
+    lora_scale: float = 1.0,
+    persona_id: Optional[str] = None,
 ) -> dict:
     if "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="Invalid filename.")
     path = MODEL_DIR / filename
     if not path.is_file():
         raise HTTPException(status_code=404, detail=f"Model '{filename}' not found in ./ghost_models.")
+    clean_lora = _normalize_lora_name(lora_model)
+    clamped_lora_scale = _clamp_lora_scale(lora_scale, 1.0)
     with STATE._lease:
         if STATE.locked or STATE.busy:
             raise HTTPException(status_code=409, detail="A model change is already in progress.")
@@ -3541,11 +3914,31 @@ def load_model(
         STATE.loading_model = filename
     try:
         unload_current_model()
-        preflight = preflight_model(filename, context_size, mmproj_model=mmproj_model)
+        preflight = preflight_model(
+            filename,
+            context_size,
+            mmproj_model=mmproj_model,
+            lora_model=clean_lora,
+            lora_scale=clamped_lora_scale,
+        )
         paired_mmproj = preflight.get("mmproj_model")
+        active_lora: Optional[str] = clean_lora or None
+        lora_fallback = False
+        lora_warning: Optional[str] = None
+        if active_lora and preflight.get("lora_compatibility") and not preflight["lora_compatibility"].get("compatible"):
+            reason = str(preflight["lora_compatibility"].get("reason") or "Dimension or architecture mismatch.")
+            _clear_persona_preferred_lora(active_lora, persona_id=persona_id)
+            lora_warning = f"Skipped incompatible LoRA '{active_lora}': {reason} Loaded base model without LoRA."
+            log.warning(lora_warning)
+            if lora_warning not in preflight.setdefault("warnings", []):
+                preflight["warnings"].append(lora_warning)
+            lora_fallback = True
+            active_lora = None
+
         vram_before = _measure_free_vram_bytes()
         log.info(
-            f"Loading '{filename}' (preflight n_gpu_layers={preflight['n_gpu_layers']}, n_ctx={context_size}, mmproj={paired_mmproj or 'none'}) ..."
+            f"Loading '{filename}' (preflight n_gpu_layers={preflight['n_gpu_layers']}, n_ctx={context_size}, "
+            f"mmproj={paired_mmproj or 'none'}, lora={active_lora or 'none'}) ..."
         )
         t0 = time.perf_counter()
         attempts = _build_load_attempts(preflight, context_size)
@@ -3615,12 +4008,35 @@ def load_model(
                 }
                 if chat_handler is not None:
                     llama_kwargs["chat_handler"] = chat_handler
+                if active_lora:
+                    llama_kwargs["lora_path"] = str(LORA_DIR / active_lora)
+                    llama_kwargs["lora_scale"] = clamped_lora_scale
 
                 try:
                     STATE.llm = Llama(**llama_kwargs)
                     chosen = attempt
                     break
                 except Exception as exc:
+                    if active_lora and not _is_vram_oom_error(exc):
+                        log.warning(f"LoRA '{active_lora}' failed during Llama init ({exc}); retrying without LoRA.")
+                        fallback_kwargs = {
+                            k: v for k, v in llama_kwargs.items()
+                            if k not in ("lora_path", "lora_scale")
+                        }
+                        try:
+                            STATE.llm = Llama(**fallback_kwargs)
+                            _clear_persona_preferred_lora(active_lora, persona_id=persona_id)
+                            lora_warning = (
+                                f"LoRA '{active_lora}' failed to initialize ({exc}). "
+                                "Cleared persona LoRA preference and loaded base model safely without LoRA."
+                            )
+                            preflight.setdefault("warnings", []).append(lora_warning)
+                            lora_fallback = True
+                            active_lora = None
+                            chosen = attempt
+                            break
+                        except Exception as fallback_exc:
+                            exc = fallback_exc
                     last_exc = exc
                     STATE.llm = None
                     if _is_vram_oom_error(exc) and attempt["n_gpu_layers"] > 0:
@@ -3660,6 +4076,10 @@ def load_model(
         preflight["kv_cache_type"] = str(chosen["kv_cache_type"])
         preflight["offload_kqv"] = bool(chosen["offload_kqv"])
         preflight["context_size"] = int(chosen["n_ctx"])
+        preflight["lora_model"] = active_lora
+        preflight["lora_scale"] = clamped_lora_scale if active_lora else 1.0
+        preflight["lora_fallback"] = lora_fallback
+        preflight["lora_warning"] = lora_warning
 
         vram_after = _measure_free_vram_bytes()
         measured_vram = max(0, vram_before - vram_after) if vram_before > 0 else 0
@@ -3674,13 +4094,17 @@ def load_model(
         STATE.loaded_chat_format = chat_format
         STATE.loaded_mmproj = paired_mmproj
         STATE.loaded_vision_capable = bool(paired_mmproj)
+        STATE.loaded_lora = active_lora
+        STATE.loaded_lora_scale = clamped_lora_scale if active_lora else 1.0
+        STATE.last_lora_warning = lora_warning
         STATE.loaded_vram_bytes = (
             max(int(preflight.get("predicted_gpu_bytes") or 0), measured_vram)
             if int(chosen["n_gpu_layers"]) > 0
             else 0
         )
         log.info(
-            f"Model '{filename}' resident ({STATE.loaded_gpu_layers} GPU layers, kv={STATE.loaded_kv_cache_type}, vision={STATE.loaded_vision_capable}). Load time: {dt:.2f}s"
+            f"Model '{filename}' resident ({STATE.loaded_gpu_layers} GPU layers, kv={STATE.loaded_kv_cache_type}, "
+            f"vision={STATE.loaded_vision_capable}, lora={STATE.loaded_lora or 'none'}). Load time: {dt:.2f}s"
         )
         return preflight
     finally:
@@ -4178,16 +4602,23 @@ class LoadRequest(BaseModel):
     n_ctx: StrictInt = Field(default=DEFAULT_N_CTX, ge=512, le=32768)
     chat_format: ChatFormat = "auto"
     mmproj_model: StrictStr = Field(default="auto", max_length=255)
+    lora_model: StrictStr = Field(default="", max_length=255)
+    lora_scale: float = Field(default=1.0, ge=0.0, le=2.0)
+    persona_id: Optional[StrictStr] = Field(default=None, max_length=120)
 
 
 class PreflightRequest(BaseModel):
     model: StrictStr = Field(min_length=1, max_length=255)
     n_ctx: StrictInt = Field(default=DEFAULT_N_CTX, ge=512, le=32768)
     mmproj_model: StrictStr = Field(default="auto", max_length=255)
+    lora_model: StrictStr = Field(default="", max_length=255)
+    lora_scale: float = Field(default=1.0, ge=0.0, le=2.0)
 
 
 class LoaderSettings(BaseModel):
     model: StrictStr = Field(default=DEFAULT_SETTINGS["model"], min_length=1, max_length=255)
+    lora_model: StrictStr = Field(default="", max_length=255)
+    lora_scale: float = Field(default=1.0, ge=0.0, le=2.0)
     mmproj_model: StrictStr = Field(default="auto", max_length=255)
     chat_format: ChatFormat = "auto"
     auto_mount_model: bool = True
@@ -4256,6 +4687,8 @@ class PersonaCreateRequest(BaseModel):
     continuity_notes: StrictStr = Field(default="", max_length=8000)
     tts_voice: StrictStr = Field(default="default", min_length=1, max_length=128)
     preferred_model: StrictStr = Field(default="", max_length=255)
+    preferred_lora: StrictStr = Field(default="", max_length=255)
+    lora_scale: float = Field(default=1.0, ge=0.0, le=2.0)
     protected_words: StrictStr = Field(default="", max_length=8000)
     blocked_phrases: Optional[StrictStr] = Field(default=None, max_length=8000)
     activate: bool = True
@@ -4269,6 +4702,8 @@ class PersonaUpdateRequest(BaseModel):
     continuity_notes: Optional[StrictStr] = Field(default=None, max_length=8000)
     tts_voice: Optional[StrictStr] = Field(default=None, min_length=1, max_length=128)
     preferred_model: Optional[StrictStr] = Field(default=None, max_length=255)
+    preferred_lora: Optional[StrictStr] = Field(default=None, max_length=255)
+    lora_scale: Optional[float] = Field(default=None, ge=0.0, le=2.0)
     protected_words: Optional[StrictStr] = Field(default=None, max_length=8000)
     blocked_phrases: Optional[StrictStr] = Field(default=None, max_length=8000)
 
@@ -4277,9 +4712,30 @@ class BulkProfileApplyRequest(BaseModel):
     user_name: Optional[StrictStr] = Field(default=None, max_length=120)
     tts_voice: Optional[StrictStr] = Field(default=None, min_length=1, max_length=128)
     preferred_model: Optional[StrictStr] = Field(default=None, max_length=255)
+    preferred_lora: Optional[StrictStr] = Field(default=None, max_length=255)
+    lora_scale: Optional[float] = Field(default=None, ge=0.0, le=2.0)
     apply_user_name: bool = True
     apply_voice: bool = False
     apply_model: bool = False
+    apply_lora: bool = False
+
+
+class GhostedPreparePersonaRequest(BaseModel):
+    persona_id: Optional[StrictStr] = Field(default=None, max_length=120)
+    mode: Literal["auto", "chat", "author"] = "auto"
+    recent_percent: float = Field(default=40.0, ge=10.0, le=100.0)
+
+
+class GhostedInstallLocalBrainRequest(BaseModel):
+    path: StrictStr = Field(min_length=1, max_length=1000)
+    persona_id: Optional[StrictStr] = Field(default=None, max_length=120)
+    bind_to_persona: bool = True
+    lora_scale: float = Field(default=1.0, ge=0.0, le=2.0)
+
+
+class GhostedOpenFolderRequest(BaseModel):
+    target: Literal["staging", "models", "loras", "persona"] = "staging"
+    persona_id: Optional[StrictStr] = Field(default=None, max_length=120)
 
 
 class SaveSessionRequest(BaseModel):
@@ -4610,7 +5066,14 @@ def update_settings(settings: LoaderSettings):
 def list_models():
     models = scan_models()
     mmproj_files = scan_mmproj_files()
-    return {"object": "list", "data": models, "mmproj_files": mmproj_files}
+    loras = scan_loras()
+    return {"object": "list", "data": models, "mmproj_files": mmproj_files, "loras": loras}
+
+
+@app.get("/v1/loras", dependencies=[Depends(verify_access)])
+def list_loras():
+    loras = scan_loras()
+    return {"object": "list", "data": loras, "lora_dir": str(LORA_DIR)}
 
 
 @app.get("/v1/models/catalog", dependencies=[Depends(verify_access)])
@@ -4708,6 +5171,8 @@ def preflight_endpoint(req: PreflightRequest):
         req.n_ctx,
         mmproj_model=req.mmproj_model,
         credit_vram_bytes=credit_vram,
+        lora_model=req.lora_model,
+        lora_scale=req.lora_scale,
     )
     if STATE.loaded_model:
         if credit_vram > 0:
@@ -4724,7 +5189,15 @@ def preflight_endpoint(req: PreflightRequest):
 
 @app.post("/v1/load", dependencies=[Depends(verify_access)])
 def load_endpoint(req: LoadRequest):
-    preflight = load_model(req.model, req.n_ctx, req.chat_format, mmproj_model=req.mmproj_model)
+    preflight = load_model(
+        req.model,
+        req.n_ctx,
+        req.chat_format,
+        mmproj_model=req.mmproj_model,
+        lora_model=req.lora_model,
+        lora_scale=req.lora_scale,
+        persona_id=req.persona_id,
+    )
     return {
         "status": "loaded",
         "model": req.model,
@@ -4735,6 +5208,10 @@ def load_endpoint(req: LoadRequest):
         "chat_format": req.chat_format,
         "mmproj_model": preflight.get("mmproj_model"),
         "vision_capable": bool(preflight.get("vision_capable")),
+        "lora_model": STATE.loaded_lora,
+        "lora_scale": STATE.loaded_lora_scale,
+        "lora_fallback": bool(preflight.get("lora_fallback")),
+        "lora_warning": preflight.get("lora_warning"),
         "preflight": preflight,
     }
 
@@ -4792,6 +5269,9 @@ def status(request: Request):
         "loading_model": STATE.loading_model,
         "mmproj_model": STATE.loaded_mmproj,
         "vision_capable": STATE.loaded_vision_capable,
+        "lora_model": STATE.loaded_lora,
+        "lora_scale": STATE.loaded_lora_scale,
+        "lora_warning": STATE.last_lora_warning,
         "n_gpu_layers": STATE.loaded_gpu_layers,
         "vram_gb": round(STATE.loaded_vram_bytes / GIB, 2) if STATE.loaded_vram_bytes else 0.0,
         "n_ctx": STATE.loaded_context_size,
@@ -4846,11 +5326,14 @@ def system_info():
         "resident_model": STATE.loaded_model,
         "mmproj_model": STATE.loaded_mmproj,
         "vision_capable": STATE.loaded_vision_capable,
+        "lora_model": STATE.loaded_lora,
+        "lora_scale": STATE.loaded_lora_scale,
         "n_ctx": STATE.loaded_context_size,
         "gpu_layers": STATE.loaded_gpu_layers,
         "paths": {
             "app_dir": str(APP_DIR),
             "model_dir": str(MODEL_DIR),
+            "lora_dir": str(LORA_DIR),
             "pcp_data_dir": str(PCP_DATA_DIR),
             "pocket_dir": str(POCKET_MODEL_DIR),
             "stt_dir": str(BUNDLED_STT_DIR),
@@ -4891,6 +5374,8 @@ def create_persona(req: PersonaCreateRequest):
         continuity_notes=req.continuity_notes,
         tts_voice=req.tts_voice,
         preferred_model=req.preferred_model,
+        preferred_lora=req.preferred_lora,
+        lora_scale=req.lora_scale,
         protected_words=req.protected_words,
         blocked_phrases=bp_raw,
         source_type="custom",
@@ -4922,6 +5407,11 @@ def apply_profile_to_all_personas(req: BulkProfileApplyRequest):
         updates["tts_voice"] = req.tts_voice.strip()
     if req.apply_model and req.preferred_model is not None:
         updates["preferred_model"] = req.preferred_model.strip()
+    if req.apply_lora:
+        if req.preferred_lora is not None:
+            updates["preferred_lora"] = req.preferred_lora.strip()
+        if req.lora_scale is not None:
+            updates["lora_scale"] = _clamp_lora_scale(req.lora_scale, 1.0)
 
     updated_count = 0
     if updates:
@@ -5162,6 +5652,8 @@ async def import_persona_bundle(file: UploadFile = File(...)):
                 continuity_notes=str(persona_meta.get("continuity_notes") or ""),
                 tts_voice=str(persona_meta.get("tts_voice") or "default"),
                 preferred_model=str(persona_meta.get("preferred_model") or ""),
+                preferred_lora=str(persona_meta.get("preferred_lora") or ""),
+                lora_scale=_clamp_lora_scale(persona_meta.get("lora_scale", 1.0)),
                 protected_words=str(persona_meta.get("protected_words") or ""),
                 blocked_phrases=str(persona_meta.get("blocked_phrases") or ""),
                 source_type=str(persona_meta.get("source_type") or "bundle"),
@@ -5632,6 +6124,386 @@ def pcp_delete_volume(filename: str):
         if active:
             _update_persona_entry(active["id"], {"passage_count": idx.passage_count})
     return res
+
+
+# =====================================================================
+# GET GHOSTED FOUNDRY ROUTES (SFT/DPO PREP, AUTHOR STYLE MODE & LORA)
+# =====================================================================
+
+def _resolve_ghosted_persona(persona_id: Optional[str]) -> Tuple[Optional[dict], Path]:
+    if persona_id:
+        persona, p_dir = _persona_dir_or_404(persona_id)
+        return persona, p_dir
+    active = _get_active_persona()
+    return active, _get_active_pcp_dir()
+
+
+def _ghosted_hardware_recommendation() -> Dict[str, Any]:
+    devices = _probe_gpu_devices()
+    ram_total, _ = _probe_system_ram()
+    max_vram_gib = max((int(d.get("total_bytes") or 0) / GIB for d in devices), default=0.0)
+    ram_gib = round(ram_total / GIB, 1) if ram_total else 0.0
+    gpu_name = str(devices[0].get("name") or "") if devices else ""
+    unsloth_ready = (
+        BACKEND_NAME == "cuda"
+        and ((max_vram_gib >= 7.5 and ram_gib >= 24.0) or max_vram_gib >= 11.5)
+    )
+    recommended_door = "unsloth_desktop" if unsloth_ready else "colab"
+    if unsloth_ready:
+        reason = (
+            f"Detected {gpu_name or 'CUDA GPU'} ({max_vram_gib:.1f} GiB VRAM) + {ram_gib:.0f} GiB RAM — "
+            "ready for local Unsloth Desktop direct GGUF LoRA training."
+        )
+    else:
+        reason = (
+            f"Hardware ({gpu_name or BACKEND_NAME}, {max_vram_gib:.1f} GiB VRAM / {ram_gib:.0f} GiB RAM) "
+            "is better suited for free cloud GPU training in Google Colab."
+        )
+    return {
+        "recommended_door": recommended_door,
+        "unsloth_desktop_ready": unsloth_ready,
+        "backend": BACKEND_NAME,
+        "gpu_name": gpu_name,
+        "gpu_vram_gib": round(max_vram_gib, 2),
+        "system_ram_gib": ram_gib,
+        "reason": reason,
+    }
+
+
+def _build_ghosted_stage_for_dir(
+    target_dir: Path,
+    mode: str,
+    recent_percent: float,
+    prefer_author_when_no_new_pairs: bool = False,
+    source_summary: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    pairs = ghosted_foundry.extract_pairs_from_pcp_volumes(target_dir)
+    docs = ghosted_foundry.extract_documents_from_pcp_volumes(target_dir)
+
+    resolved_mode = str(mode or "auto").strip().lower()
+    effective_percent = float(recent_percent)
+    if resolved_mode == "auto":
+        if prefer_author_when_no_new_pairs and docs:
+            resolved_mode = "author"
+            if effective_percent == 40.0:
+                effective_percent = 100.0
+        elif pairs:
+            resolved_mode = "chat"
+        elif docs:
+            resolved_mode = "author"
+            if effective_percent == 40.0:
+                effective_percent = 100.0
+        else:
+            raise ValueError(
+                "No conversation turns or document prose found in this persona's ghost_pcp_*.md volumes."
+            )
+
+    if resolved_mode == "chat":
+        records, dpo_candidates, stats = ghosted_foundry.build_chat_training_datasets(
+            pairs,
+            recent_percent=effective_percent,
+        )
+    elif resolved_mode == "author":
+        records, dpo_candidates, stats = ghosted_foundry.build_author_style_datasets(
+            docs,
+            recent_percent=effective_percent,
+        )
+    else:
+        raise ValueError(f"Unsupported GHoSTeD mode: {mode!r}")
+
+    merged_summary = {**(source_summary or {}), **stats}
+    return ghosted_foundry.write_ghosted_stage(
+        target_dir,
+        records=records,
+        dpo_candidates=dpo_candidates,
+        mode=resolved_mode,
+        recent_percent=effective_percent,
+        source_summary=merged_summary,
+    )
+
+
+def _install_brain_from_path(
+    src_path: Path,
+    safe_name: str,
+    persona_id: Optional[str],
+    bind_to_persona: bool,
+    lora_scale: float,
+    move_source: bool = False,
+) -> Dict[str, Any]:
+    info = inspect_gguf_kind(src_path, include_pairs=False)
+    if not info["valid_gguf"]:
+        raise HTTPException(status_code=400, detail=info["error"] or "Invalid GGUF file.")
+    if info["is_mmproj"]:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"'{safe_name}' is a Vision projector (mmproj) GGUF, not a base model or LoRA adapter. "
+                "Drop mmproj files directly into ./ghost_models."
+            ),
+        )
+
+    kind = info["kind"]
+    dest_dir = LORA_DIR if kind == "lora" else MODEL_DIR
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest_path = (dest_dir / safe_name).resolve()
+    if dest_path.parent != dest_dir.resolve():
+        raise HTTPException(status_code=400, detail="Invalid GGUF destination filename.")
+
+    if src_path.resolve() != dest_path:
+        if move_source:
+            shutil.move(str(src_path), str(dest_path))
+        else:
+            shutil.copy2(str(src_path), str(dest_path))
+
+    clamped_scale = _clamp_lora_scale(lora_scale, 1.0)
+    persona, _ = _resolve_ghosted_persona(persona_id)
+    bound_persona_id: Optional[str] = None
+    compatibility: Optional[Dict[str, Any]] = None
+
+    if kind == "lora":
+        target_base = str((persona or {}).get("preferred_model") or "").strip() or (STATE.loaded_model or "")
+        if target_base:
+            compatibility = validate_lora_compatibility(target_base, safe_name)
+        if bind_to_persona and persona:
+            _update_persona_entry(
+                persona["id"],
+                {"preferred_lora": safe_name, "lora_scale": clamped_scale},
+            )
+            bound_persona_id = persona["id"]
+    elif bind_to_persona and persona:
+        _update_persona_entry(persona["id"], {"preferred_model": safe_name})
+        bound_persona_id = persona["id"]
+
+    return {
+        "status": "installed",
+        "kind": kind,
+        "filename": safe_name,
+        "dest_dir": str(dest_dir),
+        "dest_path": str(dest_path),
+        "bound_persona_id": bound_persona_id,
+        "lora_scale": clamped_scale if kind == "lora" else None,
+        "compatibility": compatibility,
+        "info": info,
+    }
+
+
+@app.get("/v1/ghosted/status", dependencies=[Depends(verify_access)])
+def ghosted_status(persona_id: Optional[str] = None):
+    persona, p_dir = _resolve_ghosted_persona(persona_id)
+    stage = ghosted_foundry.read_ghosted_stage_status(p_dir)
+    vol_files = ghosted_foundry.list_pcp_volume_files(p_dir)
+    return {
+        "version": APP_VERSION,
+        "persona": _persona_summary(persona, (_get_active_persona() or {}).get("id")) if persona else None,
+        "volume_count": len(vol_files),
+        "stage": stage,
+        "hardware": _ghosted_hardware_recommendation(),
+        "models_dir": str(MODEL_DIR),
+        "loras_dir": str(LORA_DIR),
+        "models": scan_models(),
+        "loras": scan_loras(),
+        "colab_url": GHOSTED_COLAB_URL,
+    }
+
+
+@app.post("/v1/ghosted/prepare-persona", dependencies=[Depends(verify_access)])
+def ghosted_prepare_persona(req: GhostedPreparePersonaRequest):
+    if INGEST_STATE.running:
+        raise HTTPException(status_code=409, detail="Wait for archive processing to finish first.")
+    persona, p_dir = _resolve_ghosted_persona(req.persona_id)
+    vol_files = ghosted_foundry.list_pcp_volume_files(p_dir)
+    if not vol_files:
+        raise HTTPException(
+            status_code=400,
+            detail="No ghost_pcp_*.md volumes found for this persona yet. Import an archive or documents first.",
+        )
+    try:
+        stage = _build_ghosted_stage_for_dir(
+            p_dir,
+            mode=req.mode,
+            recent_percent=req.recent_percent,
+            source_summary={"source": "existing_persona", "volumes": len(vol_files)},
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {
+        "status": "ready",
+        "persona": _persona_summary(persona, (_get_active_persona() or {}).get("id")) if persona else None,
+        "stage": stage,
+    }
+
+
+@app.post("/v1/ghosted/prepare-upload", dependencies=[Depends(verify_access)])
+async def ghosted_prepare_upload(
+    files: List[UploadFile] = File(...),
+    mode: str = Form(default="auto"),
+    recent_percent: float = Form(default=40.0),
+    replace_existing: bool = Form(default=False),
+    blocked_phrases: Optional[str] = Form(default=None),
+    protected_words: Optional[str] = Form(default=None),
+    persona_id: Optional[str] = Form(default=None),
+    persona_name: Optional[str] = Form(default=None),
+    user_name: Optional[str] = Form(default=None),
+    never_forget: Optional[str] = Form(default=None),
+    persona_notes: Optional[str] = Form(default=None),
+    tts_voice: Optional[str] = Form(default=None),
+):
+    global PCP_INDEX
+    if INGEST_STATE.running:
+        raise HTTPException(status_code=409, detail="Archive processing is already running.")
+    if mode not in ("auto", "chat", "author"):
+        raise HTTPException(status_code=400, detail="mode must be 'auto', 'chat', or 'author'.")
+    if not 10.0 <= float(recent_percent) <= 100.0:
+        raise HTTPException(status_code=400, detail="recent_percent must be between 10 and 100.")
+
+    settings = load_settings()
+    bp_raw = blocked_phrases if blocked_phrases is not None else settings.get("blocked_phrases", "")
+    pw_raw = protected_words if protected_words is not None else settings.get("protected_words", "")
+    bp_list = [line.strip() for line in bp_raw.splitlines() if line.strip()]
+    pw_list = [line.strip() for line in pw_raw.splitlines() if line.strip()]
+
+    items: List[Tuple[str, bytes]] = []
+    for up in files:
+        content = await up.read()
+        items.append((up.filename or "conversations.json", content))
+
+    target_dir, target_pid, prev_pid, created_new = _prepare_ingest_target_persona(
+        persona_id=persona_id,
+        persona_name=persona_name,
+        user_name=user_name,
+        never_forget=never_forget,
+        persona_notes=persona_notes,
+        tts_voice=tts_voice,
+        bp_raw=bp_raw,
+        pw_raw=pw_raw,
+    )
+
+    try:
+        ingest_summary = ingest_files(
+            file_items=items,
+            output_dir=target_dir,
+            blocked_phrases=bp_list,
+            protected_words=pw_list,
+            replace_existing=replace_existing,
+        )
+        bge_dir = BUNDLED_BGE_DIR if BUNDLED_BGE_DIR.is_dir() else None
+        if PCP_INDEX is None or PCP_INDEX.data_dir.resolve() != target_dir.resolve():
+            PCP_INDEX = PCPIndex(target_dir, cache_dir=target_dir, model_dir=bge_dir)
+        else:
+            PCP_INDEX.reload()
+        ingest_summary["passages_indexed"] = PCP_INDEX.passage_count if PCP_INDEX else 0
+        if target_pid:
+            _update_persona_entry(
+                target_pid,
+                {
+                    "source_type": ingest_summary.get("source_type", "custom"),
+                    "passage_count": ingest_summary["passages_indexed"],
+                },
+            )
+        prefer_author = int(ingest_summary.get("interactions_kept") or 0) == 0
+        stage = _build_ghosted_stage_for_dir(
+            target_dir,
+            mode=mode,
+            recent_percent=float(recent_percent),
+            prefer_author_when_no_new_pairs=prefer_author,
+            source_summary={"source": ingest_summary.get("source_label", "upload")},
+        )
+    except HTTPException:
+        if created_new and target_pid and not any(target_dir.glob("ghost_pcp_*.md")):
+            try:
+                _delete_persona_entry(target_pid, delete_files=True)
+                if prev_pid:
+                    _activate_persona(prev_pid)
+            except Exception:
+                pass
+        raise
+    except Exception as exc:
+        if created_new and target_pid and not any(target_dir.glob("ghost_pcp_*.md")):
+            try:
+                _delete_persona_entry(target_pid, delete_files=True)
+                if prev_pid:
+                    _activate_persona(prev_pid)
+            except Exception:
+                pass
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    active_persona = _get_active_persona()
+    return {
+        "status": "ready",
+        "persona": _persona_summary(active_persona, active_persona["id"]) if active_persona else None,
+        "ingest_summary": ingest_summary,
+        "stage": stage,
+    }
+
+
+@app.post("/v1/ghosted/install-brain", dependencies=[Depends(verify_access)])
+async def ghosted_install_brain(
+    file: UploadFile = File(...),
+    persona_id: Optional[str] = Form(default=None),
+    bind_to_persona: bool = Form(default=True),
+    lora_scale: float = Form(default=1.0),
+):
+    safe_name = _safe_local_model_name(file.filename or "")
+    tmp_dir = Path(tempfile.mkdtemp(prefix="ghosted_brain_"))
+    tmp_path = tmp_dir / safe_name
+    try:
+        with tmp_path.open("wb") as out:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                out.write(chunk)
+        return _install_brain_from_path(
+            tmp_path,
+            safe_name=safe_name,
+            persona_id=persona_id,
+            bind_to_persona=bind_to_persona,
+            lora_scale=lora_scale,
+            move_source=True,
+        )
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+@app.post("/v1/ghosted/install-brain-local", dependencies=[Depends(verify_access)])
+def ghosted_install_brain_local(req: GhostedInstallLocalBrainRequest):
+    src_path = Path(req.path.strip().strip('"'))
+    if not src_path.is_file():
+        raise HTTPException(status_code=404, detail=f"File not found: {src_path}")
+    safe_name = _safe_local_model_name(src_path.name)
+    return _install_brain_from_path(
+        src_path,
+        safe_name=safe_name,
+        persona_id=req.persona_id,
+        bind_to_persona=req.bind_to_persona,
+        lora_scale=req.lora_scale,
+        move_source=False,
+    )
+
+
+@app.post("/v1/ghosted/open-folder", dependencies=[Depends(verify_access)])
+def ghosted_open_folder(req: GhostedOpenFolderRequest, request: Request):
+    if not _is_local_loopback_request(request):
+        raise HTTPException(status_code=403, detail="Opening local folders is only permitted from desktop loopback.")
+    _, p_dir = _resolve_ghosted_persona(req.persona_id)
+    folder_map = {
+        "staging": ghosted_foundry.ghosted_stage_dir(p_dir),
+        "models": MODEL_DIR,
+        "loras": LORA_DIR,
+        "persona": p_dir,
+    }
+    folder = folder_map[req.target]
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        if os.name == "nt":
+            os.startfile(str(folder))  # type: ignore[attr-defined]
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", str(folder)])
+        else:
+            subprocess.Popen(["xdg-open", str(folder)])
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not open folder '{folder}': {exc}") from exc
+    return {"status": "opened", "path": str(folder)}
 
 
 # =====================================================================
@@ -7195,8 +8067,8 @@ def startup_banner():
     log.info("GHostPCP Engine online.")
 
 
-def _pick_auto_mount_target() -> Optional[Tuple[str, dict]]:
-    """Choose the preferred persona model or last-used valid local GGUF when auto-mount is enabled."""
+def _pick_auto_mount_target() -> Optional[Tuple[str, dict, str, float]]:
+    """Choose the preferred persona model/LoRA or last-used valid local GGUF when auto-mount is enabled."""
     settings = load_settings()
     if not settings.get("auto_mount_model", True):
         return None
@@ -7206,13 +8078,16 @@ def _pick_auto_mount_target() -> Optional[Tuple[str, dict]]:
     available = set(valid_models)
     active_persona = _get_active_persona() if _personas_registry_path().is_file() else None
     preferred = str((active_persona or {}).get("preferred_model") or "").strip()
+    preferred_lora = str((active_persona or {}).get("preferred_lora") or "").strip()
+    lora_scale = _clamp_lora_scale((active_persona or {}).get("lora_scale", settings.get("lora_scale", 1.0)), 1.0)
     if preferred and preferred in available:
-        return preferred, settings
+        return preferred, settings, preferred_lora, lora_scale
     saved_model = str(settings.get("model") or "").strip()
+    saved_lora = preferred_lora or str(settings.get("lora_model") or "").strip()
     if saved_model and saved_model in available:
-        return saved_model, settings
+        return saved_model, settings, saved_lora, lora_scale
     if len(valid_models) == 1:
-        return valid_models[0], settings
+        return valid_models[0], settings, saved_lora, lora_scale
     return None
 
 
@@ -7223,19 +8098,21 @@ def _schedule_startup_auto_mount() -> None:
     picked = _pick_auto_mount_target()
     if not picked:
         return
-    model_id, settings = picked
+    model_id, settings, lora_id, lora_scale = picked
 
     def _worker():
         try:
             with STATE._lease:
                 if STATE.llm is not None or STATE.locked or STATE.busy:
                     return
-            log.info(f"Auto-mounting startup model '{model_id}' ...")
+            log.info(f"Auto-mounting startup model '{model_id}' (lora={lora_id or 'none'}) ...")
             load_model(
                 model_id,
                 int(settings.get("n_ctx") or DEFAULT_N_CTX),
                 str(settings.get("chat_format") or "auto"),
                 str(settings.get("mmproj_model") or "auto"),
+                lora_model=lora_id,
+                lora_scale=lora_scale,
             )
         except Exception as exc:
             log.warning(f"Startup auto-mount skipped cleanly: {exc}")

@@ -70,6 +70,38 @@ _NON_GEMINI_TAKEOUT_HEADERS = (
     "android",
 )
 
+_ENCRYPTED_ZIP_ERROR = (
+    "This ZIP archive is password-protected (common for official Character.AI exports). "
+    "Please extract message.json locally first using your lowercase account email as the "
+    "password, then upload message.json instead."
+)
+
+_GROK_RENDER_RE = re.compile(
+    r"[ \t]*(?:<grok:render\b[^>]*/>|<grok:render\b[^>]*(?<!/)>.*?</grok:render>)",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _strip_grok_render(text: str) -> str:
+    if "<grok:render" not in text.lower():
+        return text
+    cleaned = _GROK_RENDER_RE.sub("", text)
+    cleaned = re.sub(r"\n[ \t]*\n[ \t]*\n+", "\n\n", cleaned)
+    return cleaned.strip()
+
+
+def _read_zip_member(zf: zipfile.ZipFile, member: str, info_by_name: Dict[str, zipfile.ZipInfo]) -> bytes:
+    info = info_by_name.get(member)
+    if info is not None and (info.flag_bits & 0x1):
+        raise ValueError(_ENCRYPTED_ZIP_ERROR)
+    try:
+        return zf.read(member)
+    except (RuntimeError, NotImplementedError, zipfile.BadZipFile) as exc:
+        err_msg = str(exc).lower()
+        if "encrypted" in err_msg or "password" in err_msg:
+            raise ValueError(_ENCRYPTED_ZIP_ERROR) from exc
+        raise
+
 
 class _HTMLToMarkdownParser(HTMLParser):
     """Zero-dependency HTML-to-Markdown converter for Gemini safeHtmlItem payloads."""
@@ -533,7 +565,7 @@ def _extract_text_from_message(msg_obj: dict) -> Tuple[str, str]:
                 text_parts.append(cand["raw_content"])
                 break
 
-    text = "\n".join(p for p in text_parts if p).strip()
+    text = _strip_grok_render("\n".join(p for p in text_parts if p).strip())
     return role, text
 
 
@@ -1469,7 +1501,9 @@ def ingest_files(
             if progress_callback:
                 progress_callback(f"Unpacking {safe_name}...", 0.10)
             with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
-                members = sorted(zf.namelist())
+                infos = [info for info in zf.infolist() if not info.is_dir()]
+                info_by_name = {info.filename: info for info in infos}
+                members = sorted(info.filename for info in infos)
                 structured_jsons, gemini_htmls, fallback_jsons = _select_zip_json_members(members)
                 jsonl_members = [m for m in members if not m.endswith("/") and m.lower().endswith(".jsonl")]
                 has_exports = bool(structured_jsons or gemini_htmls or jsonl_members)
@@ -1486,17 +1520,20 @@ def ingest_files(
                     and Path(m).suffix.lower() in (".txt", ".pdf")
                     and not _is_obviously_unrelated_takeout_path(m)
                 ]
+                if not (structured_jsons or gemini_htmls or jsonl_members or fallback_jsons or md_members or doc_members):
+                    if any(info.flag_bits & 0x1 for info in infos):
+                        raise ValueError(_ENCRYPTED_ZIP_ERROR)
 
                 for jm in structured_jsons:
                     if progress_callback:
                         progress_callback(f"Parsing {Path(jm).name}...", 0.15)
-                    data = json.loads(zf.read(jm).decode("utf-8-sig", errors="replace"))
+                    data = json.loads(_read_zip_member(zf, jm, info_by_name).decode("utf-8-sig", errors="replace"))
                     _consume_json_data(Path(jm).name, data)
 
                 for hm in gemini_htmls:
                     if progress_callback:
                         progress_callback(f"Parsing {Path(hm).name}...", 0.15)
-                    html_text = zf.read(hm).decode("utf-8-sig", errors="replace")
+                    html_text = _read_zip_member(zf, hm, info_by_name).decode("utf-8-sig", errors="replace")
                     html_entries = _extract_gemini_html_entries(html_text)
                     if html_entries:
                         detected_sources.add("google")
@@ -1507,21 +1544,22 @@ def ingest_files(
                         progress_callback(f"Parsing {Path(jlm).name}...", 0.15)
                     rows = [
                         json.loads(line)
-                        for line in zf.read(jlm).decode("utf-8-sig", errors="replace").splitlines()
+                        for line in _read_zip_member(zf, jlm, info_by_name).decode("utf-8-sig", errors="replace").splitlines()
                         if line.strip()
                     ]
                     _consume_json_data(Path(jlm).name, rows)
 
                 if not all_pairs and fallback_jsons:
                     for jm in fallback_jsons:
+                        raw_member = _read_zip_member(zf, jm, info_by_name)
                         try:
-                            data = json.loads(zf.read(jm).decode("utf-8-sig", errors="replace"))
+                            data = json.loads(raw_member.decode("utf-8-sig", errors="replace"))
                             _consume_json_data(Path(jm).name, data)
                         except Exception:
                             continue
 
                 for mm in md_members:
-                    md_bytes = zf.read(mm)
+                    md_bytes = _read_zip_member(zf, mm, info_by_name)
                     if has_exports and _is_generated_volume_md(mm, md_bytes):
                         continue
                     md_payloads.append((Path(mm).name, md_bytes))
@@ -1529,7 +1567,7 @@ def ingest_files(
                     doc_title = Path(dm).name
                     if progress_callback:
                         progress_callback(f"Extracting {doc_title}...", 0.16)
-                    extracted = extract_text_from_document(doc_title, zf.read(dm))
+                    extracted = extract_text_from_document(doc_title, _read_zip_member(zf, dm, info_by_name))
                     formatted = f"# **DOCUMENT: {doc_title}**\n\n{extracted}\n".encode("utf-8")
                     md_payloads.append((doc_title, formatted))
 

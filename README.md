@@ -1,11 +1,11 @@
-![GHostPCP — GPU Hosted Pure Concentrated Personality](GHostPCP%20Promo/1github_banner.jpg)
+![GHostPCP V2.0.0 — GPU Hosted Pure Concentrated Personality](GHostPCP%20Promo/github_banner_v2.jpg)
 
 # GHostPCP
 
 **GPU Hosted Pure Concentrated Personality**  
 *Break Your AI Out of the Cloud and Onto Your Own Hardware*
 
-**By [Wilde Mind Press](https://wildemindpress.com)** · [GHoSt Suite (`ghost.wildemindpress.com`)](https://ghost.wildemindpress.com) · [Latest Windows Release (`GHostPCP-v1.6.0-win64.zip`)](https://github.com/realkellyspear/GHostPCP/releases/latest) · [Contact (`info@wildemindpress.com`)](mailto:info@wildemindpress.com)
+**By [Wilde Mind Press](https://wildemindpress.com)** · [GHoSt Suite (`ghost.wildemindpress.com`)](https://ghost.wildemindpress.com) · [Latest Windows Release (`GHostPCP-v2.0.0-win64.zip`)](https://github.com/realkellyspear/GHostPCP/releases/latest) · [Contact (`info@wildemindpress.com`)](mailto:info@wildemindpress.com)
 
 GHostPCP is a standalone, local-first desktop and mobile-paired AI workbench for Windows—built for anyone who wants private, offline AI that actually remembers your work across sessions. Spin up a dedicated workspace from scratch for a **Coding Partner**, **Author / Writing Assistant**, **Research Aid**, **Daily Private Assistant**, or custom role that builds searchable Markdown memory over time—**or** bring years of exported history from **OpenAI ChatGPT**, **Google Gemini**, **Anthropic Claude**, **xAI Grok**, **Character.AI**, and local documents (`.pdf`, `.txt`, `.md`) to continue an existing AI persona locally.
 
@@ -44,11 +44,13 @@ Most local AI apps forget everything the moment you close the chat window, or tu
 
    - **Broad Architecture & Hardware Support**: Runs dense models, MoE models, sliding-window attention (`gpt-oss`, Gemma 2/3/4, Mistral), hybrid SSM/attention architectures (`qwen3.5` / `qwen35moe`, Mamba), fused QKV models, and multi-part split GGUFs (`-00001-of-0000N.gguf`) across **NVIDIA CUDA**, **Vulkan** (AMD/Intel), **Apple Metal**, multi-GPU rigs, and **CPU + system RAM** fallback—plus automatic physical CPU core detection (`12` physical vs `24` SMT threads on Zen 5, etc.).
    - **VRAM Preflight & Automatic OOM Recovery**: Reads GGUF tensor metadata across all files before loading, budgets attention KV + hybrid SSM recurrent state, steps KV cache **`F16 → Q8_0 → Q4_0`** (and keeps KV in RAM via `offload_kqv=False` on ultra-tight GPUs) before dropping GPU layers, credits currently resident VRAM when previewing model swaps (**CHECK FIT**), and automatically steps down GPU layers / flash-attn / RAM fallback on OOM instead of crashing load.
-   - **Per-Persona Brains, Auto-Mount, Vision, DRY Anti-Loop & Reasoning Normalization**: Assign a preferred GGUF model per persona (`preferred_model`), auto-mount on startup or persona switch, attach or paste (`Ctrl+V`) images via `llama.cpp` MTMD (`mmproj`), tame phrase loops in long chats or fine-tunes with a native **DRY (Don't Repeat Yourself)** sequence-aware penalty slider (`[ CONFIG ]`), toggle Memory Retrieval (RAG) and System Prompts independently for raw fine-tune testing, normalize `<think>`, `<thought>`, `[THINK]`, and OpenAI Harmony (`<|channel|>analysis` / `final`) reasoning blocks cleanly across chat, TTS, and logs, inspect live `prefill`, `tok/s`, `ctx %`, and `VRAM` telemetry, or search and download single and split GGUFs directly from Hugging Face with HTTP `Range` `.part` resume and magic-header validation.
+   - **Per-Persona Brains, Swappable LoRA Cartridges (`ghost_models/loras/`), Auto-Mount, Vision, DRY Anti-Loop & Reasoning Normalization**: Assign both a preferred base GGUF and a lightweight **LoRA GGUF cartridge** (`preferred_lora` + `lora_scale`) per persona, validate LoRA architecture + exact tensor shapes before mounting (with safe base-model fallback if incompatible), auto-mount on startup or persona switch, attach or paste (`Ctrl+V`) images via `llama.cpp` MTMD (`mmproj`), tame phrase loops in long chats or fine-tunes with a native **DRY (Don't Repeat Yourself)** sequence-aware penalty slider (`[ CONFIG ]`), toggle Memory Retrieval (RAG) and System Prompts independently for raw fine-tune testing, normalize `<think>`, `<thought>`, `[THINK]`, and OpenAI Harmony (`<|channel|>analysis` / `final`) reasoning blocks cleanly across chat, TTS, and logs, inspect live `prefill`, `tok/s`, `ctx %`, and `VRAM` telemetry, or search and download single and split GGUFs directly from Hugging Face with HTTP `Range` `.part` resume and magic-header validation.
 
    </details>
 
-2. **Persistent Second-Brain Memory, Temporal Grounding & Zero-Loss Overflow (`[ MEMORIES ]`)**: Local hybrid BGE + BM25 recall with exact relative timestamps, automatic context-overflow saving, Core Facts, Continuity Notes, bookmarked Threads, and portable `.zip` backups.
+2. **Built-In Get GHoSTeD Persona & Author Style Foundry (`[ GET GHOSTED ]`)**: End-to-end 3-step studio right inside GHostPCP—feed chat exports or books/PDFs/notes (**Author Style Mode**) into instant RAG memory + `training_data.jsonl` / `dpo_candidates.jsonl` staging, choose your hardware-recommended training door (**Unsloth Desktop** direct GGUF LoRA or **Google Colab**), and snap finished LoRA or full `.gguf` brains straight onto your persona.
+
+3. **Persistent Second-Brain Memory, Temporal Grounding & Zero-Loss Overflow (`[ MEMORIES ]`)**: Local hybrid BGE + BM25 recall with exact relative timestamps, automatic context-overflow saving, Core Facts, Continuity Notes, bookmarked Threads, and portable `.zip` backups.
 
    <details>
    <summary><strong>Temporal grounding, overflow protection &amp; memory tools</strong></summary>
@@ -59,7 +61,7 @@ Most local AI apps forget everything the moment you close the chat window, or tu
 
    </details>
 
-3. **Global & Per-Persona Profiles With Prompt Guardrails (`[ PROFILE ]`)**: Set your default name and preferences once across every persona while keeping prompt injections lean for local 8B to 14B models.
+4. **Global & Per-Persona Profiles With Prompt Guardrails (`[ PROFILE ]`)**: Set your default name and preferences once across every persona while keeping prompt injections lean for local 8B to 14B models.
 
    <details>
    <summary><strong>Global profile controls &amp; 500-character prompt budget</strong></summary>
@@ -69,7 +71,7 @@ Most local AI apps forget everything the moment you close the chat window, or tu
 
    </details>
 
-4. **Customizable Workspace, Four Signature Themes & System Info (`[ SETTINGS ]` & `[ INFO ]`)**: Collapsible sidebar, four live color themes, dual SVG icon styles, and 1-click system diagnostics and path copy tools.
+5. **Customizable Workspace, Four Signature Themes & System Info (`[ SETTINGS ]` & `[ INFO ]`)**: Collapsible sidebar, four live color themes, dual SVG icon styles, and 1-click system diagnostics and path copy tools.
 
    <details>
    <summary><strong>Themes, icon styles &amp; diagnostics details</strong></summary>
@@ -79,7 +81,7 @@ Most local AI apps forget everything the moment you close the chat window, or tu
 
    </details>
 
-5. **Two-Way Local Voice (`[ MIC ]`, Pocket TTS ONNX & External OpenAI TTS API) + Phone Tunnel (`[ PHONE ]`)**: Offline zero-VRAM speech dictation, CPU neural voice cloning via Kyutai Pocket TTS ONNX (or external OpenAI-compatible TTS), and 1-click encrypted Cloudflare HTTPS mobile pairing.
+6. **Two-Way Local Voice (`[ MIC ]`, Pocket TTS ONNX & External OpenAI TTS API) + Phone Tunnel (`[ PHONE ]`)**: Offline zero-VRAM speech dictation, CPU neural voice cloning via Kyutai Pocket TTS ONNX (or external OpenAI-compatible TTS), and 1-click encrypted Cloudflare HTTPS mobile pairing.
 
    <details>
    <summary><strong>Voice engines &amp; encrypted mobile pairing details</strong></summary>
@@ -90,7 +92,7 @@ Most local AI apps forget everything the moment you close the chat window, or tu
 
    </details>
 
-6. **Opt-In Live Web Search & URL Reader (`WEB: OFF / ON`)**: Strictly OFF by default for air-gapped privacy, with SSRF-protected link reading and DuckDuckGo, Wikipedia, SearXNG, Brave, or Tavily search when flipped ON.
+7. **Opt-In Live Web Search & URL Reader (`WEB: OFF / ON`)**: Strictly OFF by default for air-gapped privacy, with SSRF-protected link reading and DuckDuckGo, Wikipedia, SearXNG, Brave, or Tavily search when flipped ON.
 
    <details>
    <summary><strong>Web search providers &amp; SSRF protection</strong></summary>
@@ -130,17 +132,19 @@ Most local AI apps forget everything the moment you close the chat window, or tu
 ```text
 GHostPCP/
   GHostPCP.exe                 Standalone Windows desktop application (built locally)
-  ghost_pcp.py                 FastAPI + llama.cpp server, vision, preflight, TTS/STT & sync engine
+  ghost_pcp.py                 FastAPI + llama.cpp server, vision, preflight, LoRA loader, TTS/STT & sync engine
+  ghosted_foundry.py           Get GHoSTeD V2 persona slicer, Author Style Mode & DPO bouncer
   pcp_ingest.py                Universal importer (ChatGPT, Gemini, Claude, Grok, Character.AI, docs)
   pcp_retrieval.py             Hybrid BGE-small-en-v1.5 (Safetensors+NumPy) + BM25 + temporal indexer
   pcp_web.py                   Opt-in web search (DDG/Wikipedia/SearXNG/Brave/Tavily) & SSRF-safe URL reader
   persona.py                   Grounding prefix, core facts/aliases formatter & filter defaults
   pocket_tts_engine.py         Built-in Kyutai Pocket TTS ONNX voice cloning & synthesis (0 VRAM)
-  ghost_pcp.html               Desktop & mobile-responsive UI (Themes, Icons, Vision, Memories, Mic)
+  ghost_pcp.html               Desktop & mobile-responsive UI (Foundry, Themes, Icons, Vision, Memories, Mic)
   build_pcp.py                 PyInstaller executable + per-backend DLL stager
   package_release.py           Zero-data release zip packager & sample export generator
   tests/test_pcp.py            Automated unit & FastAPI TestClient regression suite
   ghost_models/                Place your local .gguf (single or split) & mmproj vision files here
+    loras/                     Swappable LoRA GGUF brain cartridges
     README.md
   pocket_models/               Kyutai Pocket TTS ONNX graphs & baked custom voice clones (voices/*.npy)
     README.md
@@ -168,7 +172,7 @@ GHostPCP/
 > try the sample in a separate, clean installation.
 
 ### Option A: Download the Standalone Windows Release (Recommended)
-1. Download and extract **[`GHostPCP-v1.6.0-win64.zip` (latest release)](https://github.com/realkellyspear/GHostPCP/releases/latest)** from Releases.
+1. Download and extract **[`GHostPCP-v2.0.0-win64.zip` (latest release)](https://github.com/realkellyspear/GHostPCP/releases/latest)** from Releases.
 2. Double-click **`GHostPCP.exe`** — drop your own `.gguf` (single or split) and optional vision `mmproj*.gguf` files into `ghost_models/`, or download models directly inside **[ CONFIG ] → Get More GGUF Models**.
 3. Pick how you want to start:
    - **Start fresh without exports:** Click **[ PERSONAS ] → + NEW AI PERSONA** (give it any name or job title like *Author*, *Coding Partner*, or *Chatbot*), or just mount a model and chat in the default workspace.

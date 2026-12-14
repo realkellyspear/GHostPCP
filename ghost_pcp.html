@@ -1410,6 +1410,86 @@
             color: var(--text);
             overflow-wrap: anywhere;
         }
+        .ghosted-step {
+            border: 1px solid var(--line);
+            border-radius: 9px;
+            padding: 12px 14px;
+            background: var(--panel-inset);
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+        .ghosted-step-hdr {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .ghosted-step-badge {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid var(--accent-border);
+            background: var(--accent-soft);
+            color: var(--purple);
+        }
+        .ghosted-door-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 10px;
+        }
+        .ghosted-door {
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 11px 12px;
+            background: var(--panel-raised);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .ghosted-door.recommended {
+            border-color: var(--purple);
+            box-shadow: var(--purple-glow);
+        }
+        .ghosted-callout {
+            font-size: 12px;
+            line-height: 1.45;
+            padding: 8px 10px;
+            border-radius: 7px;
+            border: 1px solid rgba(255, 197, 110, 0.45);
+            background: rgba(255, 197, 110, 0.09);
+            color: var(--warn);
+        }
+        .ghosted-path-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            padding: 6px 9px;
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            background: var(--panel-raised);
+            font-size: 12px;
+        }
+        .ghosted-path-row code {
+            flex: 1;
+            min-width: 140px;
+            font-family: Consolas, monospace;
+            font-size: 11.5px;
+            color: var(--text);
+            overflow-wrap: anywhere;
+        }
+        .ghosted-path-input {
+            flex: 1;
+            min-width: 160px;
+            font-family: Consolas, monospace !important;
+            font-size: 11.5px !important;
+            padding: 5px 8px !important;
+        }
     </style>
 </head>
 <body>
@@ -1455,6 +1535,11 @@
             <img src="/assets/nav_archive.png" class="icon-sig" alt="" aria-hidden="true">
             <svg class="icon-min" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></svg>
             <span class="rail-label">ARCHIVE</span>
+        </button>
+        <button id="nav-ghosted-button" class="rail-btn" type="button" onclick="openGhostedModal()" title="Get GHoSTeD Foundry: Prepare SFT/DPO datasets, Author Style Mode, and LoRA cartridges">
+            <img src="/assets/ghostie.png" class="icon-sig" alt="" aria-hidden="true">
+            <svg class="icon-min" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a7 7 0 0 0-7 7v9l2.3-1.6L9.7 19 12 17.4 14.3 19l2.4-1.6L19 19v-9a7 7 0 0 0-7-7Z"/><circle cx="9.5" cy="10" r="1"/><circle cx="14.5" cy="10" r="1"/></svg>
+            <span class="rail-label">GET GHOSTED</span>
         </button>
         <button id="nav-phone-button" class="rail-btn" type="button" onclick="openRemoteModal()" title="Pair your phone over an encrypted Cloudflare HTTPS Quick Tunnel">
             <img src="/assets/nav_phone_tunnel.png" class="icon-sig" alt="" aria-hidden="true">
@@ -1527,6 +1612,7 @@
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button onclick="openNewPersonaImport()">+ NEW AI PERSONA (IMPORT ARCHIVE)</button>
             <button class="secondary" onclick="openPersonaEditor(null)">+ CREATE EMPTY PERSONA</button>
+            <button id="persona-ghosted-shortcut-btn" class="secondary" onclick="openGhostedFromPersonaPicker()" title="Open the Get GHoSTeD Persona &amp; Author Style Foundry">GET GHOSTED (FOUNDRY)</button>
             <input type="file" id="bundle-import-input" accept=".zip" style="display: none;" onchange="handleImportPersonaBundle(this.files)">
             <button class="secondary" onclick="document.getElementById('bundle-import-input').click()">+ RESTORE BACKUP (.ZIP)</button>
         </div>
@@ -1575,6 +1661,18 @@
                     </select>
                 </div>
             </div>
+            <div class="control-grid">
+                <div class="control-group">
+                    <label for="edit-persona-lora">Preferred LoRA Cartridge (`./ghost_models/loras`)</label>
+                    <select id="edit-persona-lora">
+                        <option value="">None (base model only)</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label for="edit-persona-lora-scale">LoRA Strength (<span id="edit-persona-lora-scale-val">1.00</span>)</label>
+                    <input type="range" id="edit-persona-lora-scale" min="0" max="2" step="0.05" value="1" oninput="document.getElementById('edit-persona-lora-scale-val').innerText = Number(this.value).toFixed(2)">
+                </div>
+            </div>
             <div class="control-group">
                 <label for="edit-persona-protected">Protected Words / Names (1 per line)</label>
                 <textarea id="edit-persona-protected" rows="2" placeholder="Names or terms to never filter out"></textarea>
@@ -1614,6 +1712,15 @@
                     <option value="none">Disabled (text only)</option>
                 </select>
                 <span id="vision-status-note" style="font-size: 11.5px; color: var(--muted);"></span>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px;">
+                <label for="lora-select" style="font-size: 12px; color: var(--muted); white-space: nowrap;">LoRA Cartridge (`./ghost_models/loras`):</label>
+                <select id="lora-select" style="flex: 1; min-width: 190px;" onchange="updateLoraHint()">
+                    <option value="">None (base model only)</option>
+                </select>
+                <label for="lora-scale-slider" style="font-size: 12px; color: var(--muted); white-space: nowrap;">Strength (<span id="lora-scale-val">1.00</span>):</label>
+                <input type="range" id="lora-scale-slider" min="0" max="2" step="0.05" value="1" style="width: 110px;" oninput="document.getElementById('lora-scale-val').innerText = Number(this.value).toFixed(2)">
+                <span id="lora-status-note" style="font-size: 11.5px; color: var(--muted);"></span>
             </div>
         </div>
 
@@ -1927,6 +2034,7 @@
                     <div style="display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted);">
                         <label style="font-size: 12px;"><input type="checkbox" id="apply-voice-all"> Also apply selected voice</label>
                         <label style="font-size: 12px;"><input type="checkbox" id="apply-model-all"> Also apply selected model</label>
+                        <label style="font-size: 12px;"><input type="checkbox" id="apply-lora-all"> Also apply selected LoRA</label>
                     </div>
                     <button type="button" class="secondary" onclick="applyUserProfileToAllPersonas()">APPLY TO ALL AI PERSONAS</button>
                 </div>
@@ -1958,6 +2066,18 @@
                     <select id="profile-model-select">
                         <option value="">Default (Keep Current / Last Model)</option>
                     </select>
+                </div>
+            </div>
+            <div class="control-grid">
+                <div class="control-group">
+                    <label for="profile-lora-select">Preferred LoRA Cartridge (`./ghost_models/loras`)</label>
+                    <select id="profile-lora-select">
+                        <option value="">None (base model only)</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label for="profile-lora-scale">LoRA Strength (<span id="profile-lora-scale-val">1.00</span>)</label>
+                    <input type="range" id="profile-lora-scale" min="0" max="2" step="0.05" value="1" oninput="document.getElementById('profile-lora-scale-val').innerText = Number(this.value).toFixed(2)">
                 </div>
             </div>
             <div class="control-group">
@@ -2257,6 +2377,163 @@
     </div>
 </div>
 
+<!-- 2C. GET GHOSTED PERSONA & AUTHOR STYLE FOUNDRY MODAL -->
+<div id="ghosted-modal" class="modal-backdrop">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>GHostPCP // GET GHOSTED FOUNDRY</h3>
+            <button class="secondary" onclick="closeGhostedModal()">CLOSE</button>
+        </div>
+
+        <p style="margin: 0; color: var(--muted); line-height: 1.5; font-size: 13px;">
+            Turn chat archives or your own books, PDFs, and notes into instant RAG memory <strong>plus</strong> clean ShareGPT training files (<code>training_data.jsonl</code> &amp; <code>dpo_candidates.jsonl</code>) — then optionally train a lightweight <strong>LoRA GGUF brain cartridge</strong> and snap it right onto your persona.
+        </p>
+
+        <!-- STEP 1 -->
+        <div class="ghosted-step">
+            <div class="ghosted-step-hdr">
+                <strong style="color: var(--purple); font-size: 13.5px;">Step 1 &mdash; Feed Your Ghost (Instant Memory + Dataset Prep)</strong>
+                <span class="ghosted-step-badge" id="ghosted-stage-badge">Ready</span>
+            </div>
+
+            <div class="radio-row">
+                <label><input type="radio" name="ghosted-source-type" id="ghosted-src-persona" value="persona" checked onchange="toggleGhostedSourceMode()"> Use Existing Persona Volumes (`ghost_pcp_*.md`)</label>
+                <label><input type="radio" name="ghosted-source-type" id="ghosted-src-upload" value="upload" onchange="toggleGhostedSourceMode()"> Upload Export or Books / PDFs / Notes</label>
+            </div>
+
+            <div id="ghosted-existing-wrap" class="control-grid">
+                <div class="control-group">
+                    <label for="ghosted-persona-select">Select Persona</label>
+                    <select id="ghosted-persona-select" onchange="refreshGhostedStatus(this.value)"></select>
+                </div>
+                <div class="control-group">
+                    <label for="ghosted-mode-select">Extraction Mode</label>
+                    <select id="ghosted-mode-select" onchange="onGhostedModeChange()">
+                        <option value="auto">Auto-Detect (Chat History or Author Style)</option>
+                        <option value="chat">Chat Archive (USER / AI Turns)</option>
+                        <option value="author">Author Style Mode (Books, PDFs &amp; Notes)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="ghosted-upload-wrap" style="display: none; flex-direction: column; gap: 10px;">
+                <div id="ghosted-upload-drop" class="drop-zone" style="padding: 16px;" onclick="document.getElementById('ghosted-file-input').click()">
+                    <input type="file" id="ghosted-file-input" multiple accept=".zip,.json,.jsonl,.html,.htm,.pdf,.txt,.md" style="display: none;" onchange="handleGhostedFileSelect(this.files)">
+                    <h4 style="margin: 0 0 4px 0;">Drop Chat Exports (.zip, .json, .html) OR Books / Notes (.pdf, .txt, .md)</h4>
+                    <p id="ghosted-selected-files-label" style="margin: 0; font-size: 12px;">Click or drag files here. We write `ghost_pcp_*.md` for instant RAG chat AND stage your fine-tuning JSONL files.</p>
+                </div>
+                <div class="control-grid">
+                    <div class="control-group">
+                        <label for="ghosted-upload-target">Save Into Which Persona?</label>
+                        <select id="ghosted-upload-target" onchange="toggleGhostedUploadTarget()">
+                            <option value="__new__">+ Create New Persona</option>
+                        </select>
+                    </div>
+                    <div class="control-group" id="ghosted-new-name-wrap">
+                        <label for="ghosted-new-persona-name">New Persona Name</label>
+                        <input type="text" id="ghosted-new-persona-name" placeholder="e.g. Author Voice, Silas, Nova...">
+                    </div>
+                </div>
+                <label style="font-size: 12px; color: var(--muted);">
+                    <input type="checkbox" id="ghosted-replace-existing"> Replace existing archive volumes in target persona (backs up old volumes first)
+                </label>
+            </div>
+
+            <div class="control-group">
+                <label for="ghosted-recent-percent">Recent History Slice (<span id="ghosted-recent-val">40</span>% — use 100% for Author Style or full archives; 15&ndash;40% for long chat histories)</label>
+                <input type="range" id="ghosted-recent-percent" min="10" max="100" step="5" value="40" oninput="document.getElementById('ghosted-recent-val').innerText = this.value">
+            </div>
+
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <button type="button" id="ghosted-prepare-btn" onclick="runGhostedPrepare()">PREPARE MEMORY &amp; TRAINING FILES</button>
+                <button type="button" class="secondary" onclick="closeGhostedModal()">CHAT WITH RAG NOW</button>
+            </div>
+
+            <div id="ghosted-stage-result" class="fit-report" style="display: none;"></div>
+            <div id="ghosted-stage-path-wrap"></div>
+        </div>
+
+        <!-- STEP 2 -->
+        <div class="ghosted-step">
+            <div class="ghosted-step-hdr">
+                <strong style="color: var(--purple); font-size: 13.5px;">Step 2 &mdash; Optional Brain Transplant (Pick Your Hardware Door)</strong>
+                <span class="ghosted-step-badge" id="ghosted-hw-badge">Detecting GPU...</span>
+            </div>
+            <div id="ghosted-hw-banner" class="fit-report" style="font-size: 12.5px;">Checking your GPU VRAM and system RAM...</div>
+
+            <div class="ghosted-door-grid">
+                <div class="ghosted-door" id="ghosted-door-unsloth">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                        <strong style="color: var(--text-strong); font-size: 13px;">Door A: Train on Your PC (Unsloth Desktop)</strong>
+                        <span class="source-pill" id="ghosted-door-a-pill">8+ GB VRAM</span>
+                    </div>
+                    <div style="font-size: 12px; color: var(--muted); line-height: 1.5;">
+                        1. Open <strong>Unsloth Desktop &rarr; Train</strong>.<br>
+                        2. Pick your base <code>.gguf</code> from <code>ghost_models</code> and set <strong>Offload layers = Auto</strong>.<br>
+                        3. Upload <code>training_data.jsonl</code> from your Staging Folder above.<br>
+                        4. Click <strong>Start Training</strong>, then grab your LoRA from the run folder (or <strong>Export &rarr; GGUF / Llama.cpp &rarr; LoRA Only</strong>).
+                    </div>
+                    <div class="ghosted-callout">
+                        <strong>Heads up:</strong> On Step 1, Unsloth Desktop compiles custom GPU kernels and stalls for <strong>1 to 4 minutes</strong> before moving &mdash; your PC is not frozen, do not kill the run. When finished, it writes a <code>Q8_0</code> LoRA GGUF straight into the run folder (or via <strong>Export &rarr; GGUF / Llama.cpp &rarr; LoRA Only</strong>).
+                    </div>
+                    <div id="ghosted-models-path-wrap"></div>
+                    <div id="ghosted-loras-path-wrap"></div>
+                </div>
+
+                <div class="ghosted-door" id="ghosted-door-colab">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                        <strong style="color: var(--text-strong); font-size: 13px;">Door B: Train in the Cloud (Google Colab)</strong>
+                        <span class="source-pill" id="ghosted-door-b-pill">Free T4 / Pro</span>
+                    </div>
+                    <div style="font-size: 12px; color: var(--muted); line-height: 1.5;">
+                        1. Open the 1-click Colab notebook below and pick <strong>T4 GPU</strong>.<br>
+                        2. Choose <code>unsloth/gemma-4-E4B-it</code> (Free T4) or <code>unsloth/gemma-4-12b-it</code> (Pro L4/A100).<br>
+                        3. Upload <code>training_data.jsonl</code> at Step 4 and run all cells.<br>
+                        4. Download the finished <code>.gguf</code> from Google Drive, then drop it into Step 3 below.
+                    </div>
+                    <div style="margin-top: auto; display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" id="ghosted-colab-btn" onclick="openGhostedColab()">OPEN GOOGLE COLAB NOTEBOOK &#x2197;</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- STEP 3 -->
+        <div class="ghosted-step">
+            <div class="ghosted-step-hdr">
+                <strong style="color: var(--purple); font-size: 13.5px;">Step 3 &mdash; Snap In Your Trained Brain (LoRA Cartridge or Full GGUF)</strong>
+                <span class="ghosted-step-badge">Auto-Detect</span>
+            </div>
+
+            <div class="drop-zone" style="padding: 14px;" onclick="document.getElementById('ghosted-brain-file-input').click()">
+                <input type="file" id="ghosted-brain-file-input" accept=".gguf" style="display: none;" onchange="installGhostedBrainUpload(this.files)">
+                <h4 style="margin: 0 0 4px 0;">Drop Finished LoRA GGUF or Full Model GGUF Here</h4>
+                <p style="margin: 0; font-size: 12px;">GHostPCP inspects the GGUF header automatically: LoRA adapters go into <code>ghost_models/loras/</code> and bind to your persona; full GGUFs go into <code>ghost_models/</code>.</p>
+            </div>
+
+            <div id="ghosted-brain-local-row" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <input type="text" id="ghosted-brain-local-path" style="flex: 1; min-width: 220px;" placeholder="Or paste local .gguf path (fastest for big models)">
+                <button type="button" class="secondary" onclick="installGhostedBrainLocalPath()">INSTALL FROM PATH</button>
+            </div>
+
+            <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--muted);">
+                <label style="font-size: 12.5px;"><input type="checkbox" id="ghosted-bind-persona" checked> Bind to selected persona automatically</label>
+                <label style="font-size: 12.5px;">LoRA Strength (<span id="ghosted-install-scale-val">1.00</span>):
+                    <input type="range" id="ghosted-install-scale" min="0" max="2" step="0.05" value="1" style="width: 110px; vertical-align: middle;" oninput="document.getElementById('ghosted-install-scale-val').innerText = Number(this.value).toFixed(2)">
+                </label>
+            </div>
+
+            <div id="ghosted-brain-result" class="fit-report" style="display: none;"></div>
+            <div id="ghosted-brain-actions" style="display: none; gap: 8px; flex-wrap: wrap;">
+                <button type="button" id="ghosted-mount-installed-btn" onclick="mountInstalledGhostedBrain()">MOUNT NOW</button>
+                <button type="button" class="secondary" onclick="closeGhostedModal(); openSettings();">OPEN CONFIG</button>
+            </div>
+        </div>
+
+        <div id="ghosted-modal-message" class="status-line"></div>
+    </div>
+</div>
+
 <!-- 3. PHONE & ANYWHERE CLOUDFLARE TUNNEL MODAL -->
 <div id="remote-modal" class="modal-backdrop">
     <div class="modal-content">
@@ -2347,6 +2624,13 @@
     let currentModel = "";
     let currentMmproj = null;
     let currentVisionCapable = false;
+    let currentLora = "";
+    let currentLoraScale = 1.0;
+    let lorasMetadata = [];
+    let ghostedColabUrl = "";
+    let ghostedStagedFiles = [];
+    let ghostedLastInstalled = null;
+    let ghostedLastStatus = null;
     const conversation = [];
     let pendingAttachments = [];
     let editingIndex = null;
@@ -2926,6 +3210,8 @@
     function readSettings() {
         return {
             model: document.getElementById("model-select").value || (lastSettings?.model ?? "Qwen3-14B-Q5_K_M.gguf"),
+            lora_model: document.getElementById("lora-select")?.value || "",
+            lora_scale: Number(document.getElementById("lora-scale-slider")?.value ?? 1.0),
             mmproj_model: document.getElementById("mmproj-select")?.value || (lastSettings?.mmproj_model ?? "auto"),
             chat_format: document.getElementById("chat-format").value,
             auto_mount_model: document.getElementById("auto-mount-model")?.checked !== false,
@@ -2971,6 +3257,18 @@
         if (mmSel && settings.mmproj_model && Array.from(mmSel.options).some(o => o.value === settings.mmproj_model)) {
             mmSel.value = settings.mmproj_model;
         }
+        const loraSel = document.getElementById("lora-select");
+        if (loraSel && typeof settings.lora_model === "string") {
+            loraSel.value = Array.from(loraSel.options).some(o => o.value === settings.lora_model) ? settings.lora_model : "";
+        }
+        const loraScaleSlider = document.getElementById("lora-scale-slider");
+        const loraScaleVal = document.getElementById("lora-scale-val");
+        if (loraScaleSlider) {
+            const safeScale = Number.isFinite(Number(settings.lora_scale)) ? Number(settings.lora_scale) : 1.0;
+            loraScaleSlider.value = safeScale;
+            if (loraScaleVal) loraScaleVal.innerText = safeScale.toFixed(2);
+        }
+        updateLoraHint();
         document.getElementById("system-prompt").value = settings.system_prompt || "";
         document.getElementById("chat-format").value = settings.chat_format || "auto";
         syncGroundingToggles(settings.pcp_enabled !== false, settings.system_prompt_enabled !== false);
@@ -3121,7 +3419,7 @@
             }
             if (statusEl) {
                 statusEl.style.color = "var(--ok)";
-                statusEl.innerText = `Baked ${res.voice_id}.npy (${res.size_kb} KB in ${res.elapsed_sec}s)! Click SAVE & APPLY to use it.`;
+                statusEl.innerText = `Baked ${res.voice_id}.npy (${res.size_kb} KB in ${res.elapsed_sec}s)! Click SAVE SETTINGS & CLOSE to use it.`;
             }
         } catch (e) {
             if (statusEl) {
@@ -3161,8 +3459,8 @@
                     const clonedCount = voices.filter(v => String(v.label || "").includes("Cloned")).length;
                     apiStatus.style.color = "var(--ok)";
                     apiStatus.innerText = clonedCount
-                        ? `Connected! Found ${clonedCount} cloned voice profile(s) (${voices.length} total). Click SAVE & APPLY to use it.`
-                        : `Connected (${voices.length} voice(s) available). Click SAVE & APPLY to use.`;
+                        ? `Connected! Found ${clonedCount} cloned voice profile(s) (${voices.length} total). Click SAVE SETTINGS & CLOSE to use it.`
+                        : `Connected (${voices.length} voice(s) available). Click SAVE SETTINGS & CLOSE to use it.`;
                 }
             }
             const optsList = voices.length ? voices : [{ id: "default", label: "Default Voice" }];
@@ -3323,6 +3621,7 @@
             if (p.user_name) lines.push(`Calls you: ${p.user_name}`);
             lines.push(`Voice: ${p.tts_voice || "default"} · ${p.volumes || 0} vol · ${(p.passages || 0).toLocaleString()} passages`);
             if (p.preferred_model) lines.push(`Model: ${p.preferred_model}`);
+            if (p.preferred_lora) lines.push(`LoRA: ${p.preferred_lora} (${Number(p.lora_scale ?? 1.0).toFixed(2)}x)`);
             if (p.never_forget) {
                 const preview = p.never_forget.length > 90 ? `${p.never_forget.slice(0, 90)}...` : p.never_forget;
                 lines.push(`Never forget: ${preview}`);
@@ -3483,9 +3782,21 @@
             closePersonaModal();
             if (msgEl) msgEl.innerText = "";
             const preferred = res.persona?.preferred_model || "";
+            const preferredLora = res.persona?.preferred_lora || "";
+            const preferredLoraScale = Number.isFinite(Number(res.persona?.lora_scale)) ? Number(res.persona.lora_scale) : 1.0;
+            const loraSel = document.getElementById("lora-select");
+            if (loraSel) {
+                loraSel.value = (preferredLora && Array.from(loraSel.options).some(o => o.value === preferredLora)) ? preferredLora : "";
+            }
+            const loraSlider = document.getElementById("lora-scale-slider");
+            const loraVal = document.getElementById("lora-scale-val");
+            if (loraSlider) loraSlider.value = preferredLoraScale;
+            if (loraVal) loraVal.innerText = preferredLoraScale.toFixed(2);
+            updateLoraHint();
             const autoMount = document.getElementById("auto-mount-model")?.checked !== false;
             const preferredInstalled = preferred && modelsMetadata.some(m => m.id === preferred && m.valid_gguf !== false);
-            if (autoMount && preferredInstalled && currentModel !== preferred) {
+            const loraChanged = currentLora !== (loraSel ? loraSel.value : "") || (Boolean(currentLora) && Math.abs(currentLoraScale - preferredLoraScale) > 0.01);
+            if (autoMount && preferredInstalled && (currentModel !== preferred || loraChanged)) {
                 const sel = document.getElementById("model-select");
                 if (sel) sel.value = preferred;
                 updateMmprojHint();
@@ -3534,6 +3845,28 @@
         modelSel.value = selectedModel || "";
     }
 
+    function populatePersonaLoraSelect(selectedLora, selectId = "edit-persona-lora") {
+        const loraSel = document.getElementById(selectId);
+        if (!loraSel) return;
+        loraSel.innerHTML = `<option value="">None (base model only)</option>`;
+        lorasMetadata.forEach(l => {
+            if (l.valid_gguf === false) return;
+            const opt = document.createElement("option");
+            opt.value = l.id;
+            const rankInfo = l.lora_rank ? ` · r${l.lora_rank}` : "";
+            const archInfo = l.architecture ? ` · ${l.architecture}` : "";
+            opt.innerText = `${l.id} (${l.size_mb} MB${archInfo}${rankInfo})`;
+            loraSel.appendChild(opt);
+        });
+        if (selectedLora && !Array.from(loraSel.options).some(o => o.value === selectedLora)) {
+            const missingOpt = document.createElement("option");
+            missingOpt.value = selectedLora;
+            missingOpt.innerText = `${selectedLora} (not in ./ghost_models/loras)`;
+            loraSel.appendChild(missingOpt);
+        }
+        loraSel.value = selectedLora || "";
+    }
+
     function openPersonaEditor(personaId) {
         editingPersonaId = personaId || null;
         const editor = document.getElementById("persona-editor");
@@ -3552,6 +3885,12 @@
             voiceSel.value = target.tts_voice;
         }
         populatePersonaModelSelect(target ? (target.preferred_model || "") : "");
+        populatePersonaLoraSelect(target ? (target.preferred_lora || "") : "", "edit-persona-lora");
+        const eLoraScale = Number.isFinite(Number(target?.lora_scale)) ? Number(target.lora_scale) : 1.0;
+        const eSlider = document.getElementById("edit-persona-lora-scale");
+        const eVal = document.getElementById("edit-persona-lora-scale-val");
+        if (eSlider) eSlider.value = eLoraScale;
+        if (eVal) eVal.innerText = eLoraScale.toFixed(2);
         editor.style.display = "flex";
         document.getElementById("edit-persona-name").focus();
     }
@@ -3577,6 +3916,8 @@
             notes: document.getElementById("edit-persona-notes").value.trim(),
             tts_voice: document.getElementById("edit-persona-voice").value || "default",
             preferred_model: document.getElementById("edit-persona-model")?.value || "",
+            preferred_lora: document.getElementById("edit-persona-lora")?.value || "",
+            lora_scale: Number(document.getElementById("edit-persona-lora-scale")?.value ?? 1.0),
             protected_words: document.getElementById("edit-persona-protected").value.trim()
         };
         try {
@@ -3649,6 +3990,7 @@
             const data = await api("/models");
             modelsMetadata = Array.isArray(data.data) ? data.data : [];
             mmprojFilesList = Array.isArray(data.mmproj_files) ? data.mmproj_files : [];
+            lorasMetadata = Array.isArray(data.loras) ? data.loras : [];
 
             const select = document.getElementById("model-select");
             select.innerHTML = "";
@@ -3697,6 +4039,12 @@
                 }
             }
             updateMmprojHint();
+            const loraSel = document.getElementById("lora-select");
+            if (loraSel) {
+                const prevLora = loraSel.value || currentLora || lastSettings?.lora_model || "";
+                populatePersonaLoraSelect(prevLora, "lora-select");
+            }
+            updateLoraHint();
         } catch (e) {
             setStatus("API OFFLINE", "var(--danger)");
             document.getElementById("loader-message").innerText = e.message;
@@ -3724,6 +4072,28 @@
         } else {
             noteEl.style.color = "var(--muted)";
             noteEl.innerText = "Text model";
+        }
+    }
+
+    function updateLoraHint() {
+        const loraId = document.getElementById("lora-select")?.value || "";
+        const noteEl = document.getElementById("lora-status-note");
+        if (!noteEl) return;
+        if (!loraId) {
+            noteEl.style.color = "var(--muted)";
+            noteEl.innerText = lorasMetadata.length ? `${lorasMetadata.length} cartridge(s) ready` : "Base model only";
+            return;
+        }
+        const meta = lorasMetadata.find(l => l.id === loraId);
+        if (currentLora && currentLora === loraId) {
+            noteEl.style.color = "var(--ok)";
+            noteEl.innerText = `LoRA Active (${currentLoraScale.toFixed(2)}x)`;
+        } else if (meta) {
+            noteEl.style.color = "var(--purple)";
+            noteEl.innerText = `${meta.architecture || "gguf"}${meta.lora_rank ? ` · r${meta.lora_rank}` : ""} · ${meta.size_mb} MB`;
+        } else {
+            noteEl.style.color = "var(--warn)";
+            noteEl.innerText = "LoRA not found locally";
         }
     }
 
@@ -4020,14 +4390,21 @@
                 body: JSON.stringify({
                     model: settings.model,
                     n_ctx: settings.n_ctx,
-                    mmproj_model: settings.mmproj_model || "auto"
+                    mmproj_model: settings.mmproj_model || "auto",
+                    lora_model: settings.lora_model || "",
+                    lora_scale: settings.lora_scale ?? 1.0
                 })
             });
             const offload = formatOffloadSummary(plan);
+            const loraLine = plan.lora_model
+                ? (plan.lora_compatibility?.compatible
+                    ? ` · LoRA: ${plan.lora_model} (${Number(plan.lora_scale ?? 1.0).toFixed(2)}x, OK)`
+                    : ` · LoRA MISMATCH: ${plan.lora_compatibility?.reason || "incompatible"}`)
+                : "";
             const details = [
                 `${plan.architecture} · ${plan.quantization} · ${plan.parameter_count.toLocaleString()} params`,
                 `${plan.weight_gib.toFixed(2)} GiB weights · ${(plan.kv_cache_estimate_bytes / (1024 ** 3)).toFixed(2)} GiB KV (${plan.kv_cache_type})`,
-                `${offload} · ${plan.gpu_name || "CPU"}${plan.vision_capable ? ` · Vision: ${plan.mmproj_model}` : ""}`
+                `${offload} · ${plan.gpu_name || "CPU"}${plan.vision_capable ? ` · Vision: ${plan.mmproj_model}` : ""}${loraLine}`
             ];
             if (plan.warnings.length) details.push(...plan.warnings);
             report.innerText = details.join("\n");
@@ -4070,23 +4447,35 @@
                     model,
                     n_ctx: settings.n_ctx,
                     chat_format: settings.chat_format,
-                    mmproj_model: settings.mmproj_model || "auto"
+                    mmproj_model: settings.mmproj_model || "auto",
+                    lora_model: settings.lora_model || "",
+                    lora_scale: settings.lora_scale ?? 1.0,
+                    persona_id: activePersona?.id || null
                 })
             });
             currentModel = model;
             currentMmproj = loaded.mmproj_model || null;
             currentVisionCapable = Boolean(loaded.vision_capable);
+            currentLora = loaded.lora_model || "";
+            currentLoraScale = Number.isFinite(Number(loaded.lora_scale)) ? Number(loaded.lora_scale) : 1.0;
             lastSettings = settings;
-            setStatus(`ONLINE: ${model}${currentVisionCapable ? " (VISION)" : ""}`, "var(--purple)");
+            const loraBadge = currentLora ? ` + LoRA` : "";
+            setStatus(`ONLINE: ${model}${currentVisionCapable ? " (VISION)" : ""}${loraBadge}`, "var(--purple)");
             updateMmprojHint();
+            updateLoraHint();
             const plan = loaded.preflight;
             const offload = formatOffloadSummary(plan);
             const reportLines = [
-                `${plan.architecture} · ${plan.quantization} · ${offload} · KV: ${plan.kv_cache_type} (${loaded.load_seconds}s)${currentVisionCapable ? ` · Vision: ${currentMmproj}` : ""}`
+                `${plan.architecture} · ${plan.quantization} · ${offload} · KV: ${plan.kv_cache_type} (${loaded.load_seconds}s)${currentVisionCapable ? ` · Vision: ${currentMmproj}` : ""}${currentLora ? ` · LoRA: ${currentLora} (${currentLoraScale.toFixed(2)}x)` : ""}`
             ];
             if (Array.isArray(plan.warnings) && plan.warnings.length) reportLines.push(...plan.warnings);
             document.getElementById("fit-report").innerText = reportLines.join("\n");
-            loaderMsg.innerText = `Mounted ${model}${currentVisionCapable ? ` with vision (${currentMmproj})` : ""} in ${loaded.load_seconds}s. Ready to chat.`;
+            if (loaded.lora_fallback && loaded.lora_warning) {
+                loaderMsg.innerText = loaded.lora_warning;
+                await fetchPersonas();
+            } else {
+                loaderMsg.innerText = `Mounted ${model}${currentVisionCapable ? ` with vision (${currentMmproj})` : ""}${currentLora ? ` + LoRA (${currentLora})` : ""} in ${loaded.load_seconds}s. Ready to chat.`;
+            }
             document.getElementById("user-input").disabled = false;
             updateComposerActionButton();
         } catch (e) {
@@ -4109,7 +4498,10 @@
             currentModel = "";
             currentMmproj = null;
             currentVisionCapable = false;
+            currentLora = "";
+            currentLoraScale = 1.0;
             updateMmprojHint();
+            updateLoraHint();
             document.getElementById("user-input").disabled = true;
             updateComposerActionButton();
             setStatus("MODEL UNLOADED", "#888");
@@ -5498,6 +5890,427 @@
     }
 
     // --- Phone & Remote Tunnel Modal ---
+    // --- Get GHoSTeD Foundry Modal ---
+    function openGhostedFromPersonaPicker() {
+        closePersonaModal();
+        openGhostedModal();
+    }
+
+    async function openGhostedModal(preferredPersonaId = null) {
+        closeMobileNav();
+        const modal = document.getElementById("ghosted-modal");
+        if (!modal) return;
+        const msgEl = document.getElementById("ghosted-modal-message");
+        if (msgEl) msgEl.innerText = "";
+        modal.style.display = "flex";
+        await fetchPersonas();
+        populateGhostedPersonaSelects(preferredPersonaId || activePersona?.id || "");
+        toggleGhostedSourceMode();
+        const localBrainRow = document.getElementById("ghosted-brain-local-row");
+        if (localBrainRow) localBrainRow.style.display = isLocalClient ? "flex" : "none";
+        await refreshGhostedStatus(preferredPersonaId || document.getElementById("ghosted-persona-select")?.value || "");
+    }
+
+    function closeGhostedModal() {
+        const modal = document.getElementById("ghosted-modal");
+        if (modal) modal.style.display = "none";
+    }
+
+    function populateGhostedPersonaSelects(selectedId = "") {
+        const pSel = document.getElementById("ghosted-persona-select");
+        const upSel = document.getElementById("ghosted-upload-target");
+        const chosen = selectedId || activePersona?.id || personasList[0]?.id || "";
+        if (pSel) {
+            pSel.innerHTML = "";
+            if (!personasList.length) {
+                const opt = document.createElement("option");
+                opt.value = "";
+                opt.innerText = "Default Workspace";
+                pSel.appendChild(opt);
+            } else {
+                personasList.forEach(p => {
+                    const opt = document.createElement("option");
+                    opt.value = p.id;
+                    opt.innerText = `${p.name} (${p.volumes || 0} vol)${p.ghosted_staged ? " · staged" : ""}`;
+                    pSel.appendChild(opt);
+                });
+                if (chosen && Array.from(pSel.options).some(o => o.value === chosen)) {
+                    pSel.value = chosen;
+                }
+            }
+        }
+        if (upSel) {
+            upSel.innerHTML = `<option value="__new__">+ Create New Persona</option>`;
+            personasList.forEach(p => {
+                const opt = document.createElement("option");
+                opt.value = p.id;
+                opt.innerText = `Add to: ${p.name} (${p.volumes || 0} vol)`;
+                upSel.appendChild(opt);
+            });
+            upSel.value = "__new__";
+            toggleGhostedUploadTarget();
+        }
+    }
+
+    function toggleGhostedSourceMode() {
+        const isUpload = Boolean(document.getElementById("ghosted-src-upload")?.checked);
+        const upWrap = document.getElementById("ghosted-upload-wrap");
+        const pGroup = document.getElementById("ghosted-persona-select")?.closest(".control-group");
+        if (pGroup) pGroup.style.display = isUpload ? "none" : "flex";
+        if (upWrap) upWrap.style.display = isUpload ? "flex" : "none";
+    }
+
+    function toggleGhostedUploadTarget() {
+        const targetVal = document.getElementById("ghosted-upload-target")?.value || "__new__";
+        const nameWrap = document.getElementById("ghosted-new-name-wrap");
+        if (nameWrap) nameWrap.style.display = targetVal === "__new__" ? "flex" : "none";
+    }
+
+    function onGhostedModeChange() {
+        const mode = document.getElementById("ghosted-mode-select")?.value || "auto";
+        const slider = document.getElementById("ghosted-recent-percent");
+        const valSpan = document.getElementById("ghosted-recent-val");
+        if (mode === "author" && slider && Number(slider.value) === 40) {
+            slider.value = 100;
+            if (valSpan) valSpan.innerText = "100";
+        }
+    }
+
+    function handleGhostedFileSelect(fileList) {
+        ghostedStagedFiles = Array.from(fileList || []);
+        const label = document.getElementById("ghosted-selected-files-label");
+        if (!label) return;
+        if (!ghostedStagedFiles.length) {
+            label.innerText = "Click or drag files here. We write ghost_pcp_*.md for instant RAG chat AND stage your fine-tuning JSONL files.";
+            return;
+        }
+        const names = ghostedStagedFiles.slice(0, 3).map(f => f.name).join(", ");
+        const extra = ghostedStagedFiles.length > 3 ? ` (+${ghostedStagedFiles.length - 3} more)` : "";
+        label.innerText = `Selected ${ghostedStagedFiles.length} file(s): ${names}${extra}`;
+        const hasDocsOnly = ghostedStagedFiles.every(f => /\.(pdf|txt|md)$/i.test(f.name));
+        const modeSel = document.getElementById("ghosted-mode-select");
+        if (hasDocsOnly && modeSel && modeSel.value === "auto") {
+            const slider = document.getElementById("ghosted-recent-percent");
+            const valSpan = document.getElementById("ghosted-recent-val");
+            if (slider && Number(slider.value) === 40) {
+                slider.value = 100;
+                if (valSpan) valSpan.innerText = "100";
+            }
+        }
+    }
+
+    function renderGhostedPathControl(containerId, pathValue, targetKey, label) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        container.replaceChildren();
+        if (!pathValue) return;
+
+        const row = document.createElement("div");
+        row.className = "ghosted-path-row";
+
+        const lbl = document.createElement("strong");
+        lbl.style.color = "var(--muted)";
+        lbl.style.fontSize = "11.5px";
+        lbl.innerText = `${label}:`;
+        row.appendChild(lbl);
+
+        if (isLocalClient) {
+            const code = document.createElement("code");
+            code.innerText = pathValue;
+            row.appendChild(code);
+
+            const openBtn = document.createElement("button");
+            openBtn.type = "button";
+            openBtn.className = "secondary";
+            openBtn.style.padding = "4px 9px";
+            openBtn.style.fontSize = "11px";
+            openBtn.innerText = "OPEN FOLDER";
+            openBtn.onclick = () => openGhostedFolder(targetKey);
+            row.appendChild(openBtn);
+        } else {
+            const pathInput = document.createElement("input");
+            pathInput.type = "text";
+            pathInput.readOnly = true;
+            pathInput.className = "ghosted-path-input";
+            pathInput.value = pathValue;
+            pathInput.title = "Copy this desktop folder path";
+            pathInput.onclick = () => pathInput.select();
+            row.appendChild(pathInput);
+        }
+
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "secondary";
+        copyBtn.style.padding = "4px 9px";
+        copyBtn.style.fontSize = "11px";
+        copyBtn.innerText = "COPY";
+        copyBtn.onclick = () => copyGhostedPath(label, pathValue);
+        row.appendChild(copyBtn);
+
+        container.appendChild(row);
+    }
+
+    async function copyGhostedPath(label, pathValue) {
+        const msgEl = document.getElementById("ghosted-modal-message");
+        try {
+            await copyTextToClipboard(pathValue);
+            if (msgEl) msgEl.innerText = `Copied ${label} path to clipboard.`;
+        } catch (e) {
+            if (msgEl) msgEl.innerText = `Path: ${pathValue}`;
+        }
+    }
+
+    async function openGhostedFolder(targetKey) {
+        const msgEl = document.getElementById("ghosted-modal-message");
+        const pid = document.getElementById("ghosted-persona-select")?.value || activePersona?.id || null;
+        try {
+            const res = await api("/ghosted/open-folder", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ target: targetKey, persona_id: pid })
+            });
+            if (msgEl) msgEl.innerText = `Opened folder: ${res.path}`;
+        } catch (e) {
+            if (msgEl) msgEl.innerText = e.message;
+        }
+    }
+
+    function renderGhostedStageResult(stage, extraNote = "") {
+        const box = document.getElementById("ghosted-stage-result");
+        const badge = document.getElementById("ghosted-stage-badge");
+        if (!box) return;
+        if (!stage || !stage.staged) {
+            box.style.display = "none";
+            if (badge) badge.innerText = "Not staged yet";
+            renderGhostedPathControl("ghosted-stage-path-wrap", stage?.stage_dir || "", "staging", "Staging Folder");
+            return;
+        }
+        const modeLabel = stage.mode === "author" ? "Author Style Mode" : "Chat Archive";
+        if (badge) badge.innerText = `${modeLabel} · ${Number(stage.training_count || 0).toLocaleString()} pairs`;
+        const lines = [];
+        if (extraNote) lines.push(extraNote);
+        lines.push(`Memory is live — start chatting right now, OR continue to Step 2 for an optional Brain Transplant.`);
+        lines.push(`Mode: ${modeLabel} (${stage.recent_percent || 100}% slice)`);
+        lines.push(`training_data.jsonl: ${Number(stage.training_count || 0).toLocaleString()} ShareGPT pairs`);
+        lines.push(`dpo_candidates.jsonl: ${Number(stage.dpo_count || 0).toLocaleString()} preference seeds`);
+        if (Array.isArray(stage.sample_preview) && stage.sample_preview.length) {
+            const sample = stage.sample_preview[0];
+            lines.push(`Sample #${sample.index}: "${sample.human}" -> "${sample.gpt}"`);
+        }
+        box.innerText = lines.join("\n");
+        box.style.display = "block";
+        renderGhostedPathControl("ghosted-stage-path-wrap", stage.stage_dir || "", "staging", "Staging Folder");
+    }
+
+    async function refreshGhostedStatus(personaId = null) {
+        const pid = personaId || document.getElementById("ghosted-persona-select")?.value || "";
+        const qs = pid ? `?persona_id=${encodeURIComponent(pid)}` : "";
+        try {
+            const data = await api(`/ghosted/status${qs}`);
+            ghostedLastStatus = data;
+            ghostedColabUrl = data.colab_url || "";
+            const hw = data.hardware || {};
+            const hwBadge = document.getElementById("ghosted-hw-badge");
+            const hwBanner = document.getElementById("ghosted-hw-banner");
+            const doorUnsloth = document.getElementById("ghosted-door-unsloth");
+            const doorColab = document.getElementById("ghosted-door-colab");
+            const isUnslothRec = hw.recommended_door === "unsloth_desktop";
+            if (hwBadge) hwBadge.innerText = isUnslothRec ? "Recommended: Unsloth Desktop" : "Recommended: Google Colab";
+            if (hwBanner) hwBanner.innerText = hw.reason || "Hardware detected.";
+            if (doorUnsloth) doorUnsloth.classList.toggle("recommended", isUnslothRec);
+            if (doorColab) doorColab.classList.toggle("recommended", !isUnslothRec);
+
+            renderGhostedPathControl("ghosted-models-path-wrap", data.models_dir || "", "models", "Base Models");
+            renderGhostedPathControl("ghosted-loras-path-wrap", data.loras_dir || "", "loras", "LoRA Folder");
+            renderGhostedStageResult(data.stage);
+        } catch (e) {
+            const msgEl = document.getElementById("ghosted-modal-message");
+            if (msgEl) msgEl.innerText = `Status error: ${e.message}`;
+        }
+    }
+
+    async function runGhostedPrepare() {
+        const msgEl = document.getElementById("ghosted-modal-message");
+        const prepBtn = document.getElementById("ghosted-prepare-btn");
+        const isUpload = Boolean(document.getElementById("ghosted-src-upload")?.checked);
+        const mode = document.getElementById("ghosted-mode-select")?.value || "auto";
+        const recentPercent = Number(document.getElementById("ghosted-recent-percent")?.value || 40);
+
+        if (isUpload && !ghostedStagedFiles.length) {
+            if (msgEl) msgEl.innerText = "Drop or select at least one export, PDF, TXT, or Markdown file first.";
+            return;
+        }
+        if (prepBtn) prepBtn.disabled = true;
+        if (msgEl) msgEl.innerText = isUpload ? "Ingesting into RAG memory and staging JSONL training files..." : "Slicing persona volumes into ShareGPT & DPO datasets...";
+        try {
+            if (isUpload) {
+                const formData = new FormData();
+                ghostedStagedFiles.forEach(f => formData.append("files", f, f.name));
+                formData.append("mode", mode);
+                formData.append("recent_percent", String(recentPercent));
+                formData.append("replace_existing", document.getElementById("ghosted-replace-existing")?.checked ? "true" : "false");
+                const targetVal = document.getElementById("ghosted-upload-target")?.value || "__new__";
+                if (targetVal === "__new__") {
+                    const customName = (document.getElementById("ghosted-new-persona-name")?.value || "").trim();
+                    formData.append("persona_id", "__new__");
+                    if (customName) formData.append("persona_name", customName);
+                } else {
+                    formData.append("persona_id", targetVal);
+                }
+                const res = await api("/ghosted/prepare-upload", { method: "POST", body: formData });
+                if (res.persona) applyActivePersonaToUi(res.persona);
+                await fetchPersonas();
+                await refreshPCPStatus();
+                populateGhostedPersonaSelects(res.persona?.id || "");
+                const srcRadio = document.getElementById("ghosted-src-persona");
+                if (srcRadio) srcRadio.checked = true;
+                toggleGhostedSourceMode();
+                ghostedStagedFiles = [];
+                handleGhostedFileSelect([]);
+                const volNote = `RAG Ready: ${res.ingest_summary?.volumes_written || 0} volume(s), ${(res.ingest_summary?.passages_indexed || 0).toLocaleString()} passages indexed.`;
+                renderGhostedStageResult(res.stage, volNote);
+                if (msgEl) msgEl.innerText = "Done! Memory is live and training files are staged.";
+            } else {
+                const pid = document.getElementById("ghosted-persona-select")?.value || null;
+                const res = await api("/ghosted/prepare-persona", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ persona_id: pid, mode, recent_percent: recentPercent })
+                });
+                await fetchPersonas();
+                renderGhostedStageResult(res.stage);
+                if (msgEl) msgEl.innerText = "Staged training_data.jsonl and dpo_candidates.jsonl!";
+            }
+        } catch (e) {
+            if (msgEl) msgEl.innerText = `Error: ${e.message}`;
+        } finally {
+            if (prepBtn) prepBtn.disabled = false;
+        }
+    }
+
+    function openGhostedColab() {
+        const target = ghostedColabUrl;
+        if (!target) {
+            const msgEl = document.getElementById("ghosted-modal-message");
+            if (msgEl) msgEl.innerText = "Colab link unavailable while server status is offline.";
+            return;
+        }
+        window.open(target, "_blank", "noopener,noreferrer");
+    }
+
+    function renderGhostedBrainInstallResult(res) {
+        ghostedLastInstalled = res;
+        const box = document.getElementById("ghosted-brain-result");
+        const actions = document.getElementById("ghosted-brain-actions");
+        if (!box) return;
+        const kindLabel = res.kind === "lora" ? "LoRA GGUF Cartridge" : "Base GGUF Model";
+        const lines = [
+            `Installed ${kindLabel}: ${res.filename}`,
+            `Location: ${res.dest_path}`
+        ];
+        if (res.bound_persona_id) {
+            lines.push(`Bound to persona '${res.bound_persona_id}'${res.kind === "lora" ? ` at ${Number(res.lora_scale ?? 1.0).toFixed(2)}x strength` : ""}.`);
+        }
+        if (res.kind === "lora" && res.compatibility) {
+            lines.push(res.compatibility.compatible
+                ? `Compatibility check PASSED (${res.compatibility.checked_tensors} tensor pairs verified).`
+                : `Compatibility warning: ${res.compatibility.reason}`);
+        }
+        box.innerText = lines.join("\n");
+        box.style.display = "block";
+        if (actions) actions.style.display = "flex";
+    }
+
+    async function installGhostedBrainUpload(fileList) {
+        const file = fileList && fileList[0];
+        const input = document.getElementById("ghosted-brain-file-input");
+        if (!file) return;
+        const msgEl = document.getElementById("ghosted-modal-message");
+        if (msgEl) msgEl.innerText = `Inspecting & installing ${file.name}...`;
+        try {
+            const formData = new FormData();
+            formData.append("file", file);
+            const pid = document.getElementById("ghosted-persona-select")?.value || activePersona?.id || "";
+            if (pid) formData.append("persona_id", pid);
+            formData.append("bind_to_persona", document.getElementById("ghosted-bind-persona")?.checked ? "true" : "false");
+            formData.append("lora_scale", String(document.getElementById("ghosted-install-scale")?.value || 1.0));
+            const res = await api("/ghosted/install-brain", { method: "POST", body: formData });
+            await Promise.all([fetchModels(), fetchPersonas()]);
+            renderGhostedBrainInstallResult(res);
+            if (msgEl) msgEl.innerText = `Installed ${res.filename}.`;
+        } catch (e) {
+            if (msgEl) msgEl.innerText = `Install error: ${e.message}`;
+        } finally {
+            if (input) input.value = "";
+        }
+    }
+
+    async function installGhostedBrainLocalPath() {
+        const pathInput = document.getElementById("ghosted-brain-local-path");
+        const rawPath = (pathInput?.value || "").trim();
+        const msgEl = document.getElementById("ghosted-modal-message");
+        if (!rawPath) {
+            if (msgEl) msgEl.innerText = "Paste a local .gguf file path first.";
+            return;
+        }
+        if (msgEl) msgEl.innerText = "Inspecting & installing local GGUF...";
+        try {
+            const pid = document.getElementById("ghosted-persona-select")?.value || activePersona?.id || null;
+            const res = await api("/ghosted/install-brain-local", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    path: rawPath,
+                    persona_id: pid,
+                    bind_to_persona: Boolean(document.getElementById("ghosted-bind-persona")?.checked),
+                    lora_scale: Number(document.getElementById("ghosted-install-scale")?.value || 1.0)
+                })
+            });
+            await Promise.all([fetchModels(), fetchPersonas()]);
+            renderGhostedBrainInstallResult(res);
+            if (msgEl) msgEl.innerText = `Installed ${res.filename}.`;
+        } catch (e) {
+            if (msgEl) msgEl.innerText = `Install error: ${e.message}`;
+        }
+    }
+
+    async function mountInstalledGhostedBrain() {
+        const msgEl = document.getElementById("ghosted-modal-message");
+        const info = ghostedLastInstalled;
+        if (!info) return;
+        await fetchModels();
+        const modelSel = document.getElementById("model-select");
+        const loraSel = document.getElementById("lora-select");
+        const scaleSlider = document.getElementById("lora-scale-slider");
+        const scaleVal = document.getElementById("lora-scale-val");
+        if (info.kind === "lora") {
+            const targetBase = activePersona?.preferred_model || currentModel || modelSel?.value || "";
+            if (!targetBase) {
+                closeGhostedModal();
+                openSettings();
+                document.getElementById("loader-message").innerText = "Choose a base GGUF model to pair with your new LoRA cartridge, then click MOUNT.";
+                return;
+            }
+            if (modelSel && Array.from(modelSel.options).some(o => o.value === targetBase)) {
+                modelSel.value = targetBase;
+            }
+            if (loraSel && Array.from(loraSel.options).some(o => o.value === info.filename)) {
+                loraSel.value = info.filename;
+            }
+            const sc = Number.isFinite(Number(info.lora_scale)) ? Number(info.lora_scale) : 1.0;
+            if (scaleSlider) scaleSlider.value = sc;
+            if (scaleVal) scaleVal.innerText = sc.toFixed(2);
+            updateLoraHint();
+        } else if (modelSel && Array.from(modelSel.options).some(o => o.value === info.filename)) {
+            modelSel.value = info.filename;
+            updateMmprojHint();
+        }
+        closeGhostedModal();
+        openSettings();
+        await loadSelectedModel();
+        if (msgEl) msgEl.innerText = "";
+    }
+
     function startTunnelPolling() {
         if (tunnelPollTimer) return;
         tunnelPollTimer = setInterval(async () => {
@@ -5693,6 +6506,12 @@
             voiceSel.value = target.tts_voice;
         }
         populatePersonaModelSelect(target ? (target.preferred_model || "") : "", "profile-model-select");
+        populatePersonaLoraSelect(target ? (target.preferred_lora || "") : "", "profile-lora-select");
+        const pLoraScale = Number.isFinite(Number(target?.lora_scale)) ? Number(target.lora_scale) : 1.0;
+        const pSlider = document.getElementById("profile-lora-scale");
+        const pVal = document.getElementById("profile-lora-scale-val");
+        if (pSlider) pSlider.value = pLoraScale;
+        if (pVal) pVal.innerText = pLoraScale.toFixed(2);
     }
 
     function onProfilePersonaSelectChange() {
@@ -5764,6 +6583,8 @@
                     notes: (document.getElementById("profile-notes")?.value || "").trim(),
                     tts_voice: document.getElementById("profile-voice-select")?.value || "default",
                     preferred_model: document.getElementById("profile-model-select")?.value || "",
+                    preferred_lora: document.getElementById("profile-lora-select")?.value || "",
+                    lora_scale: Number(document.getElementById("profile-lora-scale")?.value ?? 1.0),
                     protected_words: (document.getElementById("profile-protected-words")?.value || "").trim()
                 };
                 const res = await api(`/personas/${encodeURIComponent(selectedId)}`, {
@@ -5791,8 +6612,11 @@
         const defaultName = (document.getElementById("default-user-name-input")?.value || "").trim();
         const applyVoice = Boolean(document.getElementById("apply-voice-all")?.checked);
         const applyModel = Boolean(document.getElementById("apply-model-all")?.checked);
+        const applyLora = Boolean(document.getElementById("apply-lora-all")?.checked);
         const selectedVoice = document.getElementById("profile-voice-select")?.value || "";
         const selectedModel = document.getElementById("profile-model-select")?.value || "";
+        const selectedLora = document.getElementById("profile-lora-select")?.value || "";
+        const selectedLoraScale = Number(document.getElementById("profile-lora-scale")?.value ?? 1.0);
         try {
             const res = await api("/personas/apply-profile", {
                 method: "POST",
@@ -5801,9 +6625,12 @@
                     user_name: defaultName,
                     tts_voice: selectedVoice,
                     preferred_model: selectedModel,
+                    preferred_lora: selectedLora,
+                    lora_scale: selectedLoraScale,
                     apply_user_name: true,
                     apply_voice: applyVoice,
-                    apply_model: applyModel
+                    apply_model: applyModel,
+                    apply_lora: applyLora
                 })
             });
             if (lastSettings) lastSettings.default_user_name = defaultName;
@@ -6566,11 +7393,14 @@
                 currentModel = snap.resident_model || "";
                 currentMmproj = snap.mmproj_model || null;
                 currentVisionCapable = Boolean(snap.vision_capable);
+                currentLora = snap.lora_model || "";
+                currentLoraScale = Number.isFinite(Number(snap.lora_scale)) ? Number(snap.lora_scale) : 1.0;
                 if (typeof snap.is_local_client === "boolean") isLocalClient = snap.is_local_client;
                 if (typeof snap.web_enabled === "boolean") syncWebToggleUi(snap.web_enabled);
                 updateMmprojHint();
+                updateLoraHint();
                 if (currentModel) {
-                    setStatus(`ONLINE: ${currentModel}${currentVisionCapable ? " (VISION)" : ""}`, "var(--purple)");
+                    setStatus(`ONLINE: ${currentModel}${currentVisionCapable ? " (VISION)" : ""}${currentLora ? " + LoRA" : ""}`, "var(--purple)");
                     document.getElementById("user-input").disabled = false;
                     updateComposerActionButton();
                     if (conversation.length === 0) renderConversation(false);
