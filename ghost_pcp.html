@@ -9,7 +9,7 @@
     <link rel="icon" type="image/png" href="/assets/ghost_favicon.png" sizes="16x16">
     <link rel="icon" type="image/png" href="/assets/favicon-32.png" sizes="32x32">
     <link rel="icon" type="image/x-icon" href="/assets/ghost_icon.ico">
-    <title>GHostPCP // GPU Hosted Pure Concentrated Personality</title>
+    <title>GHostPCP</title>
     <style>
         :root,
         html[data-theme="wilde-neon"] {
@@ -226,6 +226,8 @@
             flex-shrink: 0;
         }
         .rail-brand {
+            display: flex;
+            align-items: center;
             font-size: 15px;
             font-weight: 800;
             letter-spacing: 0.02em;
@@ -235,7 +237,14 @@
             text-align: left;
             color: var(--text);
         }
-        .rail-brand span {
+        .rail-brand-img {
+            height: 22px;
+            width: auto;
+            max-width: 118px;
+            object-fit: contain;
+            display: block;
+        }
+        .rail-brand span span {
             color: var(--purple);
         }
         .rail-chevron {
@@ -1404,6 +1413,13 @@
             background: var(--panel-raised);
             font-size: 12px;
         }
+        .modal-content code {
+            background: var(--code-bg);
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-family: "Consolas", "Cascadia Mono", monospace;
+            font-size: 0.92em;
+        }
         .path-row code {
             font-family: Consolas, monospace;
             font-size: 11.5px;
@@ -1501,7 +1517,10 @@
             <path d="M12 3a7 7 0 0 0-7 7v9l2.3-1.6L9.7 19 12 17.4 14.3 19l2.4-1.6L19 19v-9a7 7 0 0 0-7-7Z"/>
             <circle cx="9.5" cy="10" r="1"/><circle cx="14.5" cy="10" r="1"/>
         </svg>
-        <span class="rail-brand">GHost<span>PCP</span></span>
+        <span class="rail-brand">
+            <img src="/assets/ghost_wordmark.png" class="rail-brand-img icon-sig" alt="GHostPCP">
+            <span class="icon-min">GHost<span>PCP</span></span>
+        </span>
         <span id="rail-chevron" class="rail-chevron" aria-hidden="true">&#x203A;</span>
     </button>
     <div class="rail-nav">
@@ -1601,12 +1620,12 @@
 <div id="persona-modal" class="modal-backdrop">
     <div class="modal-content">
         <div class="modal-header">
-            <h3>GHostPCP // WHO DO YOU WANT TO TALK TO?</h3>
+            <h3>WHO DO YOU WANT TO TALK TO?</h3>
             <button class="secondary" onclick="closePersonaModal()">CLOSE</button>
         </div>
 
         <p style="margin: 0; color: var(--muted); line-height: 1.45;">
-            Each AI persona keeps its own isolated memory folder (`ghost_pcp_*.md`, core facts, threads, continuity notes, and vector index). Pick an AI below, import an archive, or restore a `.zip` backup bundle.
+            Each AI persona keeps its own isolated memory folder (<code>ghost_pcp_*.md</code>, core facts, threads, continuity notes, and vector index). Pick an AI below, import an archive, or restore a <code>.zip</code> backup bundle.
         </p>
 
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -1663,7 +1682,7 @@
             </div>
             <div class="control-grid">
                 <div class="control-group">
-                    <label for="edit-persona-lora">Preferred LoRA Cartridge (`./ghost_models/loras`)</label>
+                    <label for="edit-persona-lora">Preferred LoRA Cartridge (<code>./ghost_models/loras</code>)</label>
                     <select id="edit-persona-lora">
                         <option value="">None (base model only)</option>
                     </select>
@@ -1691,14 +1710,14 @@
 <div id="settings-modal" class="modal-backdrop">
     <div class="modal-content">
         <div class="modal-header">
-            <h3>GHostPCP // ENGINE &amp; MODEL CONFIG</h3>
+            <h3>ENGINE &amp; MODEL CONFIG</h3>
             <button class="secondary" onclick="closeSettings()">CLOSE</button>
         </div>
 
         <input type="hidden" id="system-prompt" value="">
 
         <div class="control-group">
-            <label>Target Local GGUF Model (`./ghost_models`)</label>
+            <label>Target Local GGUF Model (<code>./ghost_models</code>)</label>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 <select id="model-select" style="flex: 1; min-width: 220px;" onchange="updateMmprojHint()"></select>
                 <button onclick="checkFit()" class="secondary">CHECK FIT</button>
@@ -1706,7 +1725,7 @@
                 <button id="unload-btn" onclick="unloadSelectedModel()" class="secondary">UNLOAD</button>
             </div>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px;">
-                <label for="mmproj-select" style="font-size: 12px; color: var(--muted); white-space: nowrap;">Vision Projector (`mmproj`):</label>
+                <label for="mmproj-select" style="font-size: 12px; color: var(--muted); white-space: nowrap;">Vision Projector (<code>mmproj</code>):</label>
                 <select id="mmproj-select" style="flex: 1; min-width: 200px;">
                     <option value="auto">Auto (pair matching vision mmproj if present)</option>
                     <option value="none">Disabled (text only)</option>
@@ -1714,7 +1733,7 @@
                 <span id="vision-status-note" style="font-size: 11.5px; color: var(--muted);"></span>
             </div>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px;">
-                <label for="lora-select" style="font-size: 12px; color: var(--muted); white-space: nowrap;">LoRA Cartridge (`./ghost_models/loras`):</label>
+                <label for="lora-select" style="font-size: 12px; color: var(--muted); white-space: nowrap;">LoRA Cartridge (<code>./ghost_models/loras</code>):</label>
                 <select id="lora-select" style="flex: 1; min-width: 190px;" onchange="updateLoraHint()">
                     <option value="">None (base model only)</option>
                 </select>
@@ -1727,7 +1746,7 @@
         <details id="model-downloader-section" style="border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--panel-inset);">
             <summary style="cursor: pointer; color: var(--purple); font-weight: 700; font-size: 13px;">Get More GGUF Models (HuggingFace Downloader)</summary>
             <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
-                <div style="font-size: 12px; color: var(--muted);">One-click starter models (downloaded cleanly into `./ghost_models` with resume support; vision models include their `mmproj` projector):</div>
+                <div style="font-size: 12px; color: var(--muted);">One-click starter models (downloaded cleanly into <code>./ghost_models</code> with resume support; vision models include their <code>mmproj</code> projector):</div>
                 <div id="model-catalog-grid" class="catalog-grid"></div>
                 <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line);">
                     <label for="hf-repo-input" style="font-size: 12px; color: var(--muted);">Search HuggingFace GGUF Models (name, keyword, size, or owner/repo URL)</label>
@@ -1864,7 +1883,7 @@
 <div id="app-settings-modal" class="modal-backdrop">
     <div class="modal-content">
         <div class="modal-header">
-            <h3>GHostPCP // APP &amp; INTERFACE SETTINGS</h3>
+            <h3>APP &amp; INTERFACE SETTINGS</h3>
             <button class="secondary" onclick="closeAppSettingsModal(true)">CLOSE</button>
         </div>
 
@@ -1889,7 +1908,7 @@
                     </select>
                 </div>
             </div>
-            <label style="margin-top: 2px;"><input type="checkbox" id="show-reasoning" onchange="renderConversation()"> Show `&lt;think&gt;` reasoning disclosure in chat</label>
+            <label style="margin-top: 2px;"><input type="checkbox" id="show-reasoning" onchange="renderConversation()"> Show <code>&lt;think&gt;</code> reasoning disclosure in chat</label>
         </div>
 
         <div class="section-card">
@@ -1926,8 +1945,8 @@
                     <select id="tts-voice">
                         <option value="default">Default Voice</option>
                     </select>
-                    <small id="tts-pocket-hint">Select a baked `.npy` voice clone from `./pocket_models/voices` or connect an external TTS server.</small>
-                    <label for="mic-device" style="margin-top: 8px;">Microphone Input (`[ MIC ]`)</label>
+                    <small id="tts-pocket-hint">Select a baked <code>.npy</code> voice clone from <code>./pocket_models/voices</code> or connect an external TTS server.</small>
+                    <label for="mic-device" style="margin-top: 8px;">Microphone Input ([ MIC ])</label>
                     <div style="display: flex; gap: 6px; align-items: center;">
                         <select id="mic-device" style="flex: 1;">
                             <option value="auto">Auto (Windows Default)</option>
@@ -1943,7 +1962,7 @@
             <strong style="color: var(--purple); font-size: 13px;">Opt-In Live Web Search &amp; URL Reader (Off by Default)</strong>
             <div class="control-grid">
                 <div class="control-group">
-                    <label><input type="checkbox" id="web-enabled" onchange="syncWebToggleUi(this.checked)"> Enable Live Web Access (`WEB: ON`)</label>
+                    <label><input type="checkbox" id="web-enabled" onchange="syncWebToggleUi(this.checked)"> Enable Live Web Access (<code>WEB: ON</code>)</label>
                     <label style="margin-top: 4px;"><input type="checkbox" id="web-cite-sources" checked> Show clickable source link pills below replies</label>
                 </div>
                 <div class="control-group">
@@ -1979,7 +1998,7 @@
             <div class="control-grid">
                 <div class="control-group">
                     <label><input type="checkbox" id="pcp-enabled" checked onchange="syncGroundingToggles(this.checked, null)"> Enable PCP Archive Grounding (RAG)</label>
-                    <small>Hybrid semantic + lexical retrieval from `ghost_pcp_*.md` on every turn.</small>
+                    <small>Hybrid semantic + lexical retrieval from <code>ghost_pcp_*.md</code> on every turn.</small>
                     <label style="margin-top: 6px;"><input type="checkbox" id="system-prompt-enabled" checked onchange="syncGroundingToggles(null, this.checked)"> Enable System Prompts &amp; Injected Facts</label>
                     <small>Includes built-in instructions, persona profile, Core Facts, Continuity Notes, and custom system prompt.</small>
                     <label style="margin-top: 6px;"><input type="checkbox" id="auto-continuity-summary" checked> Capture Continuity Summary on SAVE &amp; CLEAR</label>
@@ -2018,7 +2037,7 @@
 <div id="profile-modal" class="modal-backdrop">
     <div class="modal-content">
         <div class="modal-header">
-            <h3>GHostPCP // USER &amp; AI PERSONA PROFILE</h3>
+            <h3>USER &amp; AI PERSONA PROFILE</h3>
             <button class="secondary" onclick="closeProfileModal()">CLOSE</button>
         </div>
 
@@ -2070,7 +2089,7 @@
             </div>
             <div class="control-grid">
                 <div class="control-group">
-                    <label for="profile-lora-select">Preferred LoRA Cartridge (`./ghost_models/loras`)</label>
+                    <label for="profile-lora-select">Preferred LoRA Cartridge (<code>./ghost_models/loras</code>)</label>
                     <select id="profile-lora-select">
                         <option value="">None (base model only)</option>
                     </select>
@@ -2115,8 +2134,13 @@
 <div id="info-modal" class="modal-backdrop">
     <div class="modal-content">
         <div class="modal-header">
-            <h3>GHostPCP // SYSTEM INFO &amp; LOCAL PATHS</h3>
+            <h3>SYSTEM INFO &amp; LOCAL PATHS</h3>
             <button class="secondary" onclick="closeInfoModal()">CLOSE</button>
+        </div>
+
+        <div class="section-card" style="align-items: center; text-align: center; gap: 6px; padding: 14px 16px;">
+            <img src="/assets/ghost_app_banner.png" alt="GHostPCP — GPU Hosted Pure Concentrated Personality" style="display: block; max-height: 52px; max-width: 100%; width: auto; object-fit: contain; margin: 0 auto;">
+            <div style="font-size: 12px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase;">GPU Hosted Pure Concentrated Personality</div>
         </div>
 
         <div id="info-summary-grid" class="fit-report">Loading hardware &amp; runtime details...</div>
@@ -2127,9 +2151,15 @@
         </div>
 
         <div class="section-card">
-            <strong style="color: var(--purple); font-size: 13px;">Wilde Mind Press &amp; Official Links</strong>
-            <div style="font-size: 12.5px; color: var(--text); line-height: 1.5;">
-                Created and published by <strong>Wilde Mind Press</strong> &mdash; independent local-first AI tools &amp; publishing (home of <strong>GHost Model Loader</strong> and <strong>GHostPCP</strong>).
+            <strong style="color: var(--purple); font-size: 13px;">Wilde Mind Press &amp; GHost Suite</strong>
+            <div style="font-size: 12.5px; color: var(--text); line-height: 1.55;">
+                Created and published by <strong>Wilde Mind Press</strong> &mdash; independent local-first AI tools &amp; publishing. The <strong>GHost Suite</strong>:
+                <ul style="margin: 6px 0 0 18px; padding: 0; font-size: 12px; color: var(--muted); line-height: 1.6;">
+                    <li><strong style="color: var(--text);">GHostPCP:</strong> GPU Hosted Pure Concentrated Personality</li>
+                    <li><strong style="color: var(--text);">GHostTHC:</strong> GPU Hosted Terminal Hardware Console</li>
+                    <li><strong style="color: var(--text);">GHostLSD:</strong> GPU Hosted Live SEO Discovery</li>
+                    <li><strong style="color: var(--text);">GHostREEL:</strong> GPU Hosted Rendering Engine for Everything Local</li>
+                </ul>
             </div>
             <div style="display: flex; flex-direction: column; gap: 6px;">
                 <div class="path-row">
@@ -2151,7 +2181,7 @@
         </div>
 
         <div class="fit-report" style="font-size: 12px;">
-            <strong>Privacy &amp; License:</strong> GHostPCP runs 100% locally by default (`WEB: OFF`, offline `BAAI/bge-small-en-v1.5` retrieval, offline `Whisper-Base.en` STT, built-in `Kyutai Pocket TTS ONNX` (CC-BY-4.0) or optional external TTS). Application code is licensed under <strong>GNU GPL v3.0 or later</strong>.
+            <strong>Privacy &amp; License:</strong> GHostPCP runs 100% locally by default (<code>WEB: OFF</code>, offline <code>BAAI/bge-small-en-v1.5</code> retrieval, offline <code>Whisper-Base.en</code> STT, built-in <code>Kyutai Pocket TTS ONNX</code> (CC-BY-4.0) or optional external TTS). Application code is licensed under <strong>GNU GPL v3.0 or later</strong>.
         </div>
 
         <div id="info-modal-message" class="status-line"></div>
@@ -2162,16 +2192,16 @@
 <div id="archive-modal" class="modal-backdrop">
     <div class="modal-content">
         <div class="modal-header">
-            <h3>GHostPCP // ARCHIVE IMPORT & INDEXING</h3>
+            <h3>ARCHIVE IMPORT &amp; INDEXING</h3>
             <button class="secondary" onclick="closeArchiveModal()">CLOSE</button>
         </div>
 
-        <div id="archive-summary" class="fit-report">Checking local `pcp_data` folder...</div>
+        <div id="archive-summary" class="fit-report">Checking local <code>pcp_data</code> folder...</div>
 
         <div id="drop-zone" class="drop-zone" onclick="document.getElementById('file-input').click()">
             <input type="file" id="file-input" multiple accept=".zip,.json,.jsonl,.html,.htm,.md,.txt,.pdf" style="display: none;" onchange="handleFileSelect(this.files)">
             <h4>Drop Your AI Archive (.zip, .json, .html, .md, .txt, or .pdf) Here</h4>
-            <p>Supports OpenAI ChatGPT (`.zip` / `conversations.json`), Google Gemini Takeout (`MyActivity.json` / `MyActivity.html`), Anthropic Claude (`conversations.json`), xAI Grok, Character.AI, and plain documents.<br>GHostPCP auto-detects the format, deduplicates repeated threads, builds `ghost_pcp_01.md` volumes in the persona's folder, and indexes them cleanly.</p>
+            <p>Supports OpenAI ChatGPT (<code>.zip</code> / <code>conversations.json</code>), Google Gemini Takeout (<code>MyActivity.json</code> / <code>MyActivity.html</code>), Anthropic Claude (<code>conversations.json</code>), xAI Grok, Character.AI, and plain documents.<br>GHostPCP auto-detects the format, deduplicates repeated threads, builds <code>ghost_pcp_01.md</code> volumes in the persona's folder, and indexes them cleanly.</p>
         </div>
 
         <div class="control-group">
@@ -2182,7 +2212,7 @@
                 <button class="secondary" onclick="triggerReindex()" title="Re-scan ghost_pcp_*.md in the active persona folder">RE-INDEX</button>
             </div>
             <label style="margin-top: 6px; font-size: 12.5px; color: var(--muted);">
-                <input type="checkbox" id="replace-existing-archive"> Replace existing archive volumes in the target persona folder (backs up current volumes to `backups/` first; leave unchecked to append)
+                <input type="checkbox" id="replace-existing-archive"> Replace existing archive volumes in the target persona folder (backs up current volumes to <code>backups/</code> first; leave unchecked to append)
             </label>
         </div>
 
@@ -2282,7 +2312,7 @@
 <div id="memories-modal" class="modal-backdrop">
     <div class="modal-content">
         <div class="modal-header">
-            <h3>GHostPCP // MEMORY &amp; CONTINUITY INSPECTOR</h3>
+            <h3>MEMORY &amp; CONTINUITY INSPECTOR</h3>
             <button class="secondary" onclick="closeMemoriesModal()">CLOSE</button>
         </div>
 
@@ -2290,7 +2320,7 @@
             <button type="button" class="secondary mem-tab-btn active" data-tab="search" onclick="switchMemoryTab('search')">SEARCH MEMORIES</button>
             <button type="button" class="secondary mem-tab-btn" data-tab="facts" onclick="switchMemoryTab('facts')">CORE FACTS &amp; PEOPLE</button>
             <button type="button" class="secondary mem-tab-btn" data-tab="threads" onclick="switchMemoryTab('threads')">THREADS &amp; CONTINUITY</button>
-            <button type="button" class="secondary mem-tab-btn" data-tab="volumes" onclick="switchMemoryTab('volumes')">VOLUMES (`ghost_pcp_*.md`)</button>
+            <button type="button" class="secondary mem-tab-btn" data-tab="volumes" onclick="switchMemoryTab('volumes')">VOLUMES (ghost_pcp_*.md)</button>
         </div>
 
         <!-- Tab 1: Hybrid Memory Search -->
@@ -2381,7 +2411,7 @@
 <div id="ghosted-modal" class="modal-backdrop">
     <div class="modal-content">
         <div class="modal-header">
-            <h3>GHostPCP // GET GHOSTED FOUNDRY</h3>
+            <h3>GET GHOSTED FOUNDRY</h3>
             <button class="secondary" onclick="closeGhostedModal()">CLOSE</button>
         </div>
 
@@ -2397,7 +2427,7 @@
             </div>
 
             <div class="radio-row">
-                <label><input type="radio" name="ghosted-source-type" id="ghosted-src-persona" value="persona" checked onchange="toggleGhostedSourceMode()"> Use Existing Persona Volumes (`ghost_pcp_*.md`)</label>
+                <label><input type="radio" name="ghosted-source-type" id="ghosted-src-persona" value="persona" checked onchange="toggleGhostedSourceMode()"> Use Existing Persona Volumes (<code>ghost_pcp_*.md</code>)</label>
                 <label><input type="radio" name="ghosted-source-type" id="ghosted-src-upload" value="upload" onchange="toggleGhostedSourceMode()"> Upload Export or Books / PDFs / Notes</label>
             </div>
 
@@ -2420,7 +2450,7 @@
                 <div id="ghosted-upload-drop" class="drop-zone" style="padding: 16px;" onclick="document.getElementById('ghosted-file-input').click()">
                     <input type="file" id="ghosted-file-input" multiple accept=".zip,.json,.jsonl,.html,.htm,.pdf,.txt,.md" style="display: none;" onchange="handleGhostedFileSelect(this.files)">
                     <h4 style="margin: 0 0 4px 0;">Drop Chat Exports (.zip, .json, .html) OR Books / Notes (.pdf, .txt, .md)</h4>
-                    <p id="ghosted-selected-files-label" style="margin: 0; font-size: 12px;">Click or drag files here. We write `ghost_pcp_*.md` for instant RAG chat AND stage your fine-tuning JSONL files.</p>
+                    <p id="ghosted-selected-files-label" style="margin: 0; font-size: 12px;">Click or drag files here. We write <code>ghost_pcp_*.md</code> for instant RAG chat AND stage your fine-tuning JSONL files.</p>
                 </div>
                 <div class="control-grid">
                     <div class="control-group">
@@ -2538,7 +2568,7 @@
 <div id="remote-modal" class="modal-backdrop">
     <div class="modal-content">
         <div class="modal-header">
-            <h3>GHostPCP // PHONE & ANYWHERE ACCESS</h3>
+            <h3>PHONE &amp; ANYWHERE ACCESS</h3>
             <button class="secondary" onclick="closeRemoteModal()">CLOSE</button>
         </div>
 

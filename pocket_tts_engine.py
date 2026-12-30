@@ -721,7 +721,7 @@ def bake_pocket_voice(
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="GHoStPCP Pocket TTS ONNX voice helper")
+    parser = argparse.ArgumentParser(description="GHostPCP Pocket TTS ONNX voice helper")
     sub = parser.add_subparsers(dest="cmd", required=True)
     p_bake = sub.add_parser("bake", help="Bake an audio sample into pocket_models/voices/<name>.npy")
     p_bake.add_argument("audio_path")

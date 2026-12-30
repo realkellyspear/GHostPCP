@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="GHostPCP%20Promo/github_banner_v2.jpg" width="1280" alt="GHostPCP v2.0.0 Banner" />
+  <img src="branding/ghostpcp_banner.jpg" width="1280" alt="GHostPCP — GPU Hosted Pure Concentrated Personality" />
 </p>
 
 # GHostPCP (v2.0.0)
@@ -56,6 +56,35 @@ Flip through four built-in themes live in **[ SETTINGS ]** (Wilde Neon, Phosphor
 
 Live **Web Search & URL Reading** (`WEB: OFF / ON`) stays strictly OFF by default for true air-gapped privacy. Flip it on whenever you want your AI to read a pasted link (with SSRF protection blocking local network addresses) or search via DuckDuckGo, Wikipedia, self-hosted SearXNG, Brave, or Tavily.
 
+## See It in Action
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="branding/ghostpcp_ss2.png" alt="GHostPCP Studio Paper theme showing active chat and 28-volume memory recall" width="100%">
+      <br><sub><strong>Studio Paper (Light Mode)</strong> · Active Chat &amp; 28-Volume Memory Recall</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="branding/ghostpcp_ss3.png" alt="GHostPCP Velvet Nocturne theme showing local multimodal vision with mmproj" width="100%">
+      <br><sub><strong>Velvet Nocturne</strong> · Local Multimodal Vision (<code>mmproj</code>)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="branding/ghostpcp_ss1.png" alt="GHostPCP Wilde Neon theme showing engine config, VRAM preflight, LoRA cartridge, and DRY anti-loop" width="100%">
+      <br><sub><strong>Wilde Neon</strong> · Engine Config, VRAM Preflight, LoRA &amp; DRY Anti-Loop</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="branding/ghostpcp_ss4.png" alt="GHostPCP Phosphor & Copper theme showing encrypted Cloudflare phone tunnel and QR pairing" width="100%">
+      <br><sub><strong>Phosphor &amp; Copper</strong> · 1-Click Encrypted Phone Tunnel &amp; QR Pairing</sub>
+    </td>
+  </tr>
+</table>
+
+**Local Console Boot Banner (Run from Python Source / Headless API)**
+
+<img src="branding/ghostpcp_ss5.png" alt="GHostPCP local console startup banner" width="100%">
+
 ## Quick Start
 
 If you are on Windows and want zero setup drama, head to the [Latest Release](https://github.com/realkellyspear/GHostPCP/releases/latest), download `GHostPCP-v2.0.0-win64.zip`, unzip it anywhere, and double-click `GHostPCP.exe`. No Python, no Docker, no terminal required. Drop a `.gguf` model into `ghost_models/` (or search and pull one inside **[ CONFIG ]**), pick or create a persona, and click **MOUNT**.
@@ -75,6 +104,13 @@ All first-party GHostPCP code, UI, and build scripts are licensed under **GPL-3.
 
 ## Built by Wilde Mind Press
 
-GHostPCP is part of the local-first GHoSt Suite built by [Wilde Mind Press](https://wildemindpress.com) (alongside [GHoSt Terminal](https://github.com/realkellyspear/ghost-terminal) and [WildeWire](https://github.com/realkellyspear/WildeWire)) to pull sovereign intelligence off corporate servers. You can see the full suite at [ghost.wildemindpress.com](https://ghost.wildemindpress.com), follow dispatches on [Substack](https://substack.com/@wildemindpress), [Medium](https://medium.com/@realkellyspear), and [X](https://x.com/realkellyspear), or reach out at `info@wildemindpress.com` or `kellyspear@wildemindpress.com`.
+GHostPCP is part of the local-first **GHost Suite** built by [Wilde Mind Press](https://wildemindpress.com) to pull sovereign intelligence off corporate servers:
+
+- **GHostPCP:** GPU Hosted Pure Concentrated Personality
+- **GHostTHC:** GPU Hosted Terminal Hardware Console — [github.com/realkellyspear/ghost-terminal](https://github.com/realkellyspear/ghost-terminal)
+- **GHostLSD:** GPU Hosted Live SEO Discovery
+- **GHostREEL:** GPU Hosted Rendering Engine for Everything Local
+
+You can see the full suite at [ghost.wildemindpress.com](https://ghost.wildemindpress.com), follow dispatches on [Substack](https://substack.com/@wildemindpress), [Medium](https://medium.com/@realkellyspear), and [X](https://x.com/realkellyspear), or reach out at `info@wildemindpress.com` or `kellyspear@wildemindpress.com`.
 
 If you break something, build a wild persona, or want to show off a custom LoRA cartridge you trained with the Foundry, open an issue and tell me about it. Honestly, I want to hear how it's running on your rig.

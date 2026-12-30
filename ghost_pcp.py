@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import asynccontextmanager
 import csv
 import ctypes
 import gc
@@ -194,7 +195,7 @@ def _configure_runtime_backend() -> tuple[str, Path]:
     if IS_FROZEN:
         runtime_lib = RESOURCE_DIR / "llama_cpp" / "lib"
     else:
-        runtime_lib = Path(tempfile.gettempdir()) / "GHost-PCP" / "backends" / selected
+        runtime_lib = Path(tempfile.gettempdir()) / "GHostPCP" / "backends" / selected
     runtime_lib.mkdir(parents=True, exist_ok=True)
     for existing in runtime_lib.glob("*.dll"):
         try:
@@ -267,13 +268,13 @@ def _find_available_port(preferred: int = 5555) -> int:
 
 
 def _release_peer_ghost_anchor_vram() -> bool:
-    """If a separate GHoSt-Anchor instance on 5555 is holding GPU VRAM, ask it to unload."""
+    """If a peer GHost Suite instance on 5555 is holding GPU VRAM, ask it to unload."""
     if PORT == 5555:
         return False
     try:
         with urllib.request.urlopen("http://127.0.0.1:5555/v1/status", timeout=1.5) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-        if data.get("engine") == "GHoSt-Anchor" and data.get("resident_model"):
+        if data.get("engine") in ("GHoSt-Anchor", "GHost-Anchor", "GHostTHC") and data.get("resident_model"):
             req = urllib.request.Request("http://127.0.0.1:5555/v1/unload", method="POST")
             with urllib.request.urlopen(req, timeout=5):
                 pass
@@ -427,7 +428,7 @@ GHOST_BANNER = r"""
  | |_| |  _  | (_) |___) | |_  |  __/| |___|  __/ 
   \____|_| |_|\___/|____/ \__| |_|    \____|_|    
 
-    GHostPCP // GPU HOSTED PURE CONCENTRATED PERSONALITY
+    GHostPCP - GPU HOSTED PURE CONCENTRATED PERSONALITY
     Break Your AI Out of the Cloud and Onto Your Own Hardware
 =================================================================
 """
@@ -445,7 +446,7 @@ GHOST_ANSI_BANNER = "\n".join([
     "\033[0;38;2;170;0;170;48;2;0;0;0m  \033[0;38;2;85;85;85;48;2;0;0;0m▀▄▄\033[0;38;2;170;0;170;48;2;0;0;0m       \033[0;38;2;85;85;85;48;2;170;0;170m▓\033[0;38;2;170;170;170;48;2;0;0;0m \033[0;38;2;85;85;85;48;2;0;0;0m█\033[0;38;2;170;0;170;48;2;0;0;0m     \033[0;38;2;85;85;85;48;2;0;0;0m█\033[0;38;2;170;0;170;48;2;0;0;0m     \033[0;38;2;85;85;85;48;2;0;0;0m█\033[0;38;2;170;170;170;48;2;0;0;0m \033[0;38;2;170;0;170;48;2;0;0;0m  \033[0;38;2;85;85;85;48;2;0;0;0m▀▄▄\033[0;38;2;170;0;170;48;2;0;0;0m    \033[0;38;2;85;85;85;48;2;0;0;0m▄▄▀\033[0;38;2;170;0;170;48;2;0;0;0m  \033[0;38;2;170;170;170;48;2;0;0;0m \033[0;38;2;85;85;85;48;2;170;0;170m▓\033[0;38;2;170;0;170;48;2;0;0;0m      \033[0;38;2;85;85;85;48;2;0;0;0m▄▄▀\033[0;38;2;170;0;170;48;2;0;0;0m  \033[0;38;2;170;170;170;48;2;0;0;0m \033[0;38;2;170;0;170;48;2;0;0;0m   \033[0;38;2;85;85;85;48;2;0;0;0m█\033[0;38;2;170;0;170;48;2;0;0;0m     \033[0;38;2;85;85;85;48;2;0;0;0m█\033[0;38;2;170;0;170;48;2;0;0;0m   \033[48;2;0;0;0m  \033[38;2;22;4;71;48;2;0;0;0m▀\033[38;2;169;104;203;48;2;23;1;66m▀\033[38;2;230;146;253;48;2;87;35;138m▀\033[38;2;181;105;253;48;2;123;66;164m▀\033[38;2;200;128;255;48;2;103;57;146m▀\033[38;2;198;136;250;48;2;58;32;112m▀\033[38;2;197;131;254;48;2;146;86;181m▀\033[38;2;154;106;253;48;2;207;125;253m▀\033[38;2;170;130;254;48;2;145;90;254m▀\033[38;2;179;141;254;48;2;154;99;254m▀\033[38;2;165;124;252;48;2;193;122;252m▀\033[38;2;179;125;253;48;2;197;134;226m▀\033[38;2;204;134;254;48;2;81;43;131m▀\033[38;2;202;125;254;48;2;104;48;150m▀\033[38;2;151;92;249;48;2;231;131;253m▀\033[38;2;202;126;251;48;2;198;113;233m▀\033[38;2;130;74;170;48;2;34;10;83m▀\033[38;2;0;0;21;48;2;0;0;0m▀    \033[0m",
     "\033[0;38;2;170;0;170;48;2;0;0;0m     \033[0;38;2;85;85;85;48;2;0;0;0m▀▀▀▀▀▀▀▀\033[0;38;2;170;170;170;48;2;0;0;0m \033[0;38;2;85;85;85;48;2;0;0;0m▀▀▀▀▀\033[0;38;2;170;0;170;48;2;0;0;0m \033[0;38;2;85;85;85;48;2;0;0;0m▀▀▀▀▀▀▀\033[0;38;2;170;170;170;48;2;0;0;0m \033[0;38;2;170;0;170;48;2;0;0;0m     \033[0;38;2;85;85;85;48;2;0;0;0m▀▀▀▀\033[0;38;2;170;0;170;48;2;0;0;0m     \033[0;38;2;170;170;170;48;2;0;0;0m \033[0;38;2;85;85;85;48;2;0;0;0m▀▀▀▀▀▀▀\033[0;38;2;170;0;170;48;2;0;0;0m     \033[0;38;2;170;170;170;48;2;0;0;0m \033[0;38;2;170;0;170;48;2;0;0;0m   \033[0;38;2;85;85;85;48;2;0;0;0m▀▀▀▀▀▀▀\033[0;38;2;170;0;170;48;2;0;0;0m   \033[48;2;0;0;0m  \033[48;2;0;0;0m   \033[38;2;0;0;16;48;2;0;0;0m▀\033[38;2;0;0;10;48;2;0;0;0m▀ \033[38;2;16;0;68;48;2;0;0;0m▀\033[38;2;168;92;207;48;2;22;3;68m▀\033[38;2;203;115;249;48;2;70;31;117m▀\033[38;2;197;117;239;48;2;51;21;95m▀\033[38;2;149;91;184;48;2;2;0;37m▀\033[38;2;32;9;83;48;2;0;0;0m▀\033[38;2;0;0;8;48;2;0;0;0m▀\033[38;2;7;0;39;48;2;0;0;0m▀\033[38;2;106;50;153;48;2;0;0;13m▀\033[38;2;63;25;113;48;2;0;0;0m▀\033[38;2;1;0;16;48;2;0;0;0m▀     \033[0m",
     "",
-    "\033[38;2;255;85;255m    GHost\033[38;2;154;123;255mPCP\033[38;2;170;170;170m // GPU HOSTED PURE CONCENTRATED PERSONALITY\033[0m",
+    "\033[38;2;255;85;255m    GHost\033[38;2;154;123;255mPCP\033[38;2;170;170;170m — GPU HOSTED PURE CONCENTRATED PERSONALITY\033[0m",
     "\033[38;2;130;130;145m    Break Your AI Out of the Cloud and Onto Your Own Hardware\033[0m",
     "\033[38;2;170;0;170m=============================================================================================\033[0m",
     "",
@@ -5025,7 +5026,16 @@ def _start_background_ingest(
 # FASTAPI APPLICATION & ROUTES
 # =====================================================================
 
-app = FastAPI(title="GHostPCP", version="1.3.0", docs_url=None, redoc_url=None)
+@asynccontextmanager
+async def _app_lifespan(_app: FastAPI):
+    on_startup()
+    try:
+        yield
+    finally:
+        on_shutdown()
+
+
+app = FastAPI(title="GHostPCP", version="1.3.0", docs_url=None, redoc_url=None, lifespan=_app_lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -8120,12 +8130,10 @@ def _schedule_startup_auto_mount() -> None:
     threading.Thread(target=_worker, daemon=True).start()
 
 
-@app.on_event("startup")
 def on_startup():
     startup_banner()
 
 
-@app.on_event("shutdown")
 def on_shutdown():
     log.info("Shutdown signal received. Stopping tunnel, microphone, and flushing VRAM ...")
     _AUDIO_REC.cancel()
@@ -8176,7 +8184,7 @@ if __name__ == "__main__":
 
             try:
                 webview.create_window(
-                    "GHostPCP // GPU Hosted Pure Concentrated Personality",
+                    "GHostPCP",
                     f"http://{LOOPBACK_HOST}:{PORT}/",
                     width=1440,
                     height=960,
@@ -8185,7 +8193,8 @@ if __name__ == "__main__":
                     resizable=True,
                     text_select=True,
                 )
-                webview.start()
+                window_icon = ASSET_DIR / "ghost_icon.ico"
+                webview.start(icon=str(window_icon) if window_icon.is_file() else None)
             finally:
                 stop_cloudflare_tunnel()
                 server.should_exit = True

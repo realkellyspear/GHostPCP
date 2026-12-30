@@ -235,10 +235,13 @@ def stage_clean_sandbox(sandbox_dir: Path, link_sample_gguf: bool = True) -> Non
     if test_source.is_file():
         link_or_copy(test_source, sandbox_dir / "source" / "tests" / test_source.name)
 
-    # Assets
+    # Assets (clean any previously staged legacy files first)
+    assets_dest = sandbox_dir / "assets"
+    if assets_dest.is_dir():
+        shutil.rmtree(assets_dest, ignore_errors=True)
     for f in (ROOT / "assets").glob("*"):
         if f.is_file():
-            link_or_copy(f, sandbox_dir / "assets" / f.name)
+            link_or_copy(f, assets_dest / f.name)
 
     # Backends (CPU + CUDA)
     for backend_sub in ("cpu", "cuda", "vulkan"):
